@@ -1,0 +1,10 @@
+# build outputs
+/WildLink.exe
+/WildLink-Setup.exe
+/WildLink.app/
+/WildLink-mac.zip
+/WildLink.dmg
+/WildLink-*-update.zip
+/wildlink-*
+# never commit the admin signing key
+*.key

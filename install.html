@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install Wild Link</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f6f8;--card:#fff;--text:#16161a;--sub:#6b6b76;--line:rgba(0,0,0,.08);--accent:#4f5bff;--accent2:#3b46e8}
+@media (prefers-color-scheme:dark){:root{--bg:#0d0d10;--card:#17171c;--text:#f2f2f5;--sub:#9a9aa6;--line:rgba(255,255,255,.08);--accent:#6b75ff;--accent2:#5a64f5}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--text);
+  font:15px/1.55 -apple-system,"SF Pro Text","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;padding:24px;-webkit-font-smoothing:antialiased}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:40px 36px 32px;max-width:460px;width:100%;
+  box-shadow:0 30px 80px -40px rgba(0,0,0,.35);text-align:center}
+.logo{width:64px;height:64px;border-radius:16px;background:#111;display:grid;place-items:center;margin:0 auto 18px}
+.logo img{width:42px}
+h1{font-size:24px;letter-spacing:-.4px;margin:0 0 6px}
+p{color:var(--sub);margin:0 0 22px}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:14px 18px;border-radius:13px;background:var(--accent);
+  color:#fff;text-decoration:none;font-weight:600;font-size:15.5px;transition:background .15s}
+.btn:hover{background:var(--accent2)}
+.btn.sec{background:transparent;color:var(--text);border:1px solid var(--line);margin-top:10px;font-weight:500}
+.steps{text-align:left;margin:22px 0 0;padding:16px 18px 6px;border-radius:14px;background:color-mix(in srgb,var(--bg) 70%,transparent);font-size:13.5px;color:var(--sub)}
+.steps b{color:var(--text);font-weight:600}
+.steps ol{margin:6px 0 10px;padding-left:20px}
+.steps li{margin:4px 0}
+.foot{margin-top:22px;font-size:12px;color:var(--sub)}
+[hidden]{display:none!important}
+code{font-size:12px;background:var(--line);padding:1px 5px;border-radius:5px;word-break:break-all}
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="logo"><img src="/w.png" alt=""></div>
+  <h1>Install Wild Link</h1>
+  <p id="lead">The office messenger for chatting and sending files to colleagues on this network.</p>
+
+  <div id="none" hidden><p>Nothing has been published on this computer yet. Ask your admin to publish Wild Link first.</p></div>
+
+  <div id="win" hidden>
+    <a class="btn" href="/get/windows" id="winBtn">Download for Windows</a>
+    <div class="steps"><b>Then</b>
+      <ol>
+        <li>Open <b>WildLink-Setup.exe</b> from your Downloads.</li>
+        <li>If Windows shows "Windows protected your PC", click <b>More info → Run anyway</b>.</li>
+        <li>Click <b>Yes</b> when asked. It installs in a few seconds and opens Wild Link.</li>
+      </ol>
+      After this, Wild Link updates itself automatically.
+    </div>
+  </div>
+
+  <div id="mac" hidden>
+    <a class="btn" href="/get/mac" id="macBtn">Download for Mac</a>
+    <div class="steps"><b>Then</b>
+      <ol>
+        <li>Open <b>WildLink-mac.zip</b> from Downloads and drag <b>Wild Link</b> into <b>Applications</b>.</li>
+        <li>The first time, right-click <b>Wild Link</b> and choose <b>Open</b>, then <b>Open</b> again.<br>
+          On macOS 15 or later: try to open it once, then go to <b>System Settings → Privacy &amp; Security</b> and click <b>Open Anyway</b>.</li>
+      </ol>
+      After this, Wild Link updates itself automatically.
+    </div>
+  </div>
+
+  <a class="btn sec" id="other" href="#" hidden></a>
+  <div class="foot" id="foot"></div>
+</main>
+<script>
+const V="{{VERSION}}", HOST="{{HOST}}", WIN={{WIN}}, MAC={{MAC}};
+const isMac=/Mac|iPhone|iPad/.test(navigator.platform)||/Mac OS X/.test(navigator.userAgent);
+const show=id=>document.getElementById(id).hidden=false;
+let primary = isMac ? (MAC?'mac':WIN?'win':'') : (WIN?'win':MAC?'mac':'');
+if(!primary){ show('none'); document.getElementById('lead').hidden=true; }
+else {
+  show(primary);
+  const other = primary==='win' ? (MAC?'mac':'') : (WIN?'win':'');
+  if(other){ const o=document.getElementById('other'); o.hidden=false;
+    o.textContent = other==='mac' ? 'Download for Mac instead' : 'Download for Windows instead';
+    o.onclick=e=>{ e.preventDefault(); document.getElementById(primary).hidden=true; o.hidden=true; show(other); }; }
+}
+if(V) document.getElementById('foot').textContent = `Version ${V}` + (HOST? ` · shared from ${HOST}'s computer` : '');
+</script>
+</body>
+</html>

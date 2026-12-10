@@ -1,0 +1,139 @@
+# Builds Wild Link for Windows and Mac and publishes a GitHub release with:
+#
+#   WildLink-Setup.exe          Windows installer (first install)
+#   WildLink-mac.zip / .dmg     Mac app (first install)
+#   WildLink-X.Y.Z-update.zip   the update file the admin publishes to the office
+#
+# The admin's Wild Link picks up the update file with "Check GitHub for updates",
+# signs it with the admin key and every computer in the office installs it silently.
+#
+# To release: set appVersion in main.go, commit, then push a tag:
+#   git tag v3.0.1 && git push origin v3.0.1
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+
+      - name: Version
+        id: v
+        run: |
+          CODE=$(grep -oP 'appVersion\s*=\s*"\K[^"]+' main.go)
+          TAG="${GITHUB_REF_NAME#v}"
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$TAG" != "$CODE" ]; then
+            echo "::error::Tag $TAG does not match appVersion $CODE in main.go"; exit 1
+          fi
+          echo "version=$CODE" >> "$GITHUB_OUTPUT"
+
+      - name: Test
+        run: go test ./...
+
+      - name: Install NSIS
+        run: sudo apt-get update && sudo apt-get install -y nsis
+
+      - name: Build Windows program and installer
+        run: |
+          GOOS=windows GOARCH=amd64 go build -trimpath \
+            -ldflags "-H windowsgui -s -w -X main.appVersion=${{ steps.v.outputs.version }}" -o WildLink.exe .
+          makensis -V2 -DVERSION=${{ steps.v.outputs.version }} installer.nsi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            WildLink.exe
+            WildLink-Setup.exe
+
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+
+      - name: Build the Mac app
+        run: |
+          set -e
+          V=$(grep -oE 'appVersion[[:space:]]*=[[:space:]]*"[^"]+"' main.go | cut -d'"' -f2)
+          APP=WildLink.app/Contents
+          mkdir -p "$APP/MacOS" "$APP/Resources"
+          # the service (both Apple Silicon and Intel)
+          for arch in arm64 amd64; do
+            GOOS=darwin GOARCH=$arch CGO_ENABLED=0 go build -trimpath \
+              -ldflags "-s -w -X main.appVersion=$V" -o "wildlink-$arch" .
+          done
+          lipo -create -output "$APP/Resources/wildlink" wildlink-arm64 wildlink-amd64
+          # the native window
+          swiftc -O -target arm64-apple-macos11 -o WildLink-arm64 mac/main.swift
+          swiftc -O -target x86_64-apple-macos11 -o WildLink-x86_64 mac/main.swift
+          lipo -create -output "$APP/MacOS/WildLink" WildLink-arm64 WildLink-x86_64
+          cp Info.plist.mac "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $V" -c "Set :CFBundleVersion $V" "$APP/Info.plist"
+          cp wildlink.icns "$APP/Resources/"
+          chmod 755 "$APP/MacOS/WildLink" "$APP/Resources/wildlink"
+          # ad-hoc signature: required for Apple Silicon to run it at all
+          codesign --force --deep --sign - WildLink.app
+          codesign --verify --deep --strict WildLink.app
+          ditto -c -k --sequesterRsrc --keepParent WildLink.app WildLink-mac.zip
+          mkdir dmg && cp -R WildLink.app dmg/ && ln -s /Applications dmg/Applications
+          hdiutil create -volname "Wild Link" -srcfolder dmg -ov -format UDZO WildLink.dmg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: |
+            WildLink-mac.zip
+            WildLink.dmg
+
+  release:
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+
+      - name: Make the update file
+        id: bundle
+        run: |
+          set -e
+          V=$(grep -oP 'appVersion\s*=\s*"\K[^"]+' main.go)
+          mkdir -p "u/WildLink-$V"
+          cp dist/windows/WildLink.exe dist/windows/WildLink-Setup.exe dist/mac/WildLink-mac.zip "u/WildLink-$V/"
+          echo "$V" > "u/WildLink-$V/version.txt"
+          git log -1 --format=%s > "u/WildLink-$V/notes.txt"
+          (cd u && zip -qr "../WildLink-$V-update.zip" "WildLink-$V")
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+
+      - name: Publish the release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Wild Link ${{ steps.bundle.outputs.version }}
+          generate_release_notes: true
+          files: |
+            dist/windows/WildLink-Setup.exe
+            dist/mac/WildLink-mac.zip
+            dist/mac/WildLink.dmg
+            WildLink-${{ steps.bundle.outputs.version }}-update.zip
+
+      - uses: actions/upload-artifact@v4
+        if: github.ref_type != 'tag'
+        with:
+          name: update-file
+          path: WildLink-${{ steps.bundle.outputs.version }}-update.zip

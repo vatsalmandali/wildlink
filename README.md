@@ -1,0 +1,64 @@
+# Wild Link
+
+Wild Link is an office messenger and file-transfer app for Windows and Mac computers on the same network (Wi-Fi or LAN cable). There's no server, no internet and no accounts. One computer, the admin's, publishes updates, and every other computer installs them silently.
+
+## What it does
+
+- **Chat** with everyone at once or one person privately, with stickers, GIFs and message deletion (for me / for everyone).
+- **Profiles**: each person sets a name, a photo and a status line ("3D team · in a meeting").
+- **Big files, fast**: photos, videos and documents of any size go straight from one computer to the other. Files are split into 4 MB pieces sent over several connections at once. Each piece is checksummed, and a transfer that's cut off resumes where it stopped. Files picked with the + button (Windows) are sent from where they are, with no copy and no wait. Dropped files start sending while they're still being copied in. Each transfer shows speed and time left, and can be cancelled.
+- **Automatic updates from the admin's computer**: publish once and every computer updates itself, with nobody clicking anything.
+- **Admin screen**: lists every computer that's switched on, which Wild Link version it runs, and installs Wild Link on the ones that don't have it.
+
+## Setting up an office
+
+1. **Admin computer.** Install Wild Link, then *Settings → Admin → Load admin key…* and choose `WildLink-Admin.key`. An **Admin** button appears at the bottom left. Keep a backup of the key file somewhere safe: whoever has it can push software to every computer, and without it you can't publish updates.
+2. **Publish.** *Admin → Publish from file…* and pick `WildLink-X.Y.Z-update.zip`, or click *Check GitHub for updates*.
+3. **Every other computer.** It needs Wild Link once. Either:
+   - open the **install link** shown on the Admin screen (`http://<admin-ip>:47821/get`) on that computer and click *Download*, or
+   - from the admin PC, click **Install** next to it in the list and enter that PC's administrator username and password. This is Windows to Windows only. It works on company-domain PCs and on PCs where remote admin is allowed. Otherwise Windows refuses and the screen tells you to use the link.
+
+After that first install, nobody touches those computers again: every version you publish installs itself.
+
+## How updates work
+
+- The admin's Wild Link signs a small manifest (version plus SHA-256 of each file) with the Ed25519 admin key, and serves it with the files on port 47821.
+- Each computer runs an **update agent**. On Windows it's a scheduled task (`WildLinkAgent`) that runs `WildLink.exe --agent` as SYSTEM, so it can replace the program in Program Files. On the Mac it runs inside the app.
+- The agent is nudged when the admin publishes. It also hears the admin's announcement and checks every 20 minutes anyway. It downloads the new build, verifies the signature against the public key compiled into Wild Link, checks the SHA-256, swaps the program file and restarts. The open chat window reconnects by itself.
+- Nothing unsigned is ever installed, and versions never go backwards. Updates are fetched only from private LAN addresses.
+
+Ports: TCP 47821 (chat, files, updates), UDP 47822 (discovery), TCP 47823 (update agent). The Windows installer opens all three for `WildLink.exe` on every network type.
+
+## Releasing a new version
+
+1. Raise `appVersion` in `main.go`.
+2. Commit, then `git tag vX.Y.Z && git push origin vX.Y.Z`.
+3. GitHub Actions builds the Windows installer, the native Mac app (on a Mac runner) and `WildLink-X.Y.Z-update.zip`, and publishes a release.
+4. On the admin computer, open *Admin → Check GitHub for updates → Publish*. The office updates within a minute.
+
+## Building by hand
+
+Requires Go 1.22+ (no other dependencies) and NSIS.
+
+```
+GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-H windowsgui -s -w" -o WildLink.exe .
+makensis -DVERSION=3.0.0 installer.nsi     # WildLink-Setup.exe
+go test ./...
+```
+
+The Mac app is `mac/main.swift` (a WKWebView window) around the Go service; see the `mac` job in `.github/workflows/release.yml`. To change the admin key, generate a new Ed25519 key pair and replace `updatePublicKey` in `update.go`. Every computer then needs one manual reinstall.
+
+## Where things are
+
+- Received files: `Downloads\WildLink Files` (`~/Downloads/WildLink Files` on Mac); copies of dropped-in files you sent go in `Sent`.
+- Settings, history, log: `%APPDATA%\WildLink` (`~/Library/Application Support/WildLink`).
+- Update agent state and log: `C:\ProgramData\WildLink\agent.log`.
+
+## Troubleshooting
+
+- **Nobody shows up:** the network is probably set to *Public* in Windows. Set it to *Private*, or check that the firewall allows `WildLink.exe`.
+- **Works on cable but not Wi-Fi:** turn off "AP/client isolation" on the router, or use *Settings → Add someone by IP address*.
+- **SmartScreen / "unidentified developer":** the builds aren't code-signed. On Windows click *More info → Run anyway*; on a Mac right-click → *Open* (macOS 15: *System Settings → Privacy & Security → Open Anyway*). Updates installed by the agent don't show these prompts.
+- **A computer says "update once by hand":** it runs Wild Link 2.x, which has no update agent. Open the install link on it once.
+
+Traffic stays on the local network and isn't encrypted, so use Wild Link on a trusted office network. Updates are signed, so they can't be forged.
