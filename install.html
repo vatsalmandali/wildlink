@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Install Wild Link</title>
 <style>
-:root{color-scheme:light dark;--bg:#f6f6f8;--card:#fff;--text:#16161a;--sub:#6b6b76;--line:rgba(0,0,0,.08);--accent:#4f5bff;--accent2:#3b46e8}
-@media (prefers-color-scheme:dark){:root{--bg:#0d0d10;--card:#17171c;--text:#f2f2f5;--sub:#9a9aa6;--line:rgba(255,255,255,.08);--accent:#6b75ff;--accent2:#5a64f5}}
+:root{color-scheme:light dark;--bg:#f4f4f6;--card:#fff;--text:#1d1d1f;--sub:#5e5e66;--line:rgba(0,0,0,.08);--soft:#f4f4f6;--accent:#0071e3;--accent2:#0062c4}
+@media (prefers-color-scheme:dark){:root{--bg:#18181a;--card:#202023;--text:#f5f5f7;--sub:#a9a9b1;--line:rgba(255,255,255,.1);--soft:#2a2a2e;--accent:#0a6fe0;--accent2:#2a86ee}}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--text);
   font:15px/1.55 -apple-system,"SF Pro Text","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;padding:24px;-webkit-font-smoothing:antialiased}
@@ -14,13 +14,15 @@ body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--
   box-shadow:0 30px 80px -40px rgba(0,0,0,.35);text-align:center}
 .logo{width:64px;height:64px;border-radius:16px;background:#111;display:grid;place-items:center;margin:0 auto 18px}
 .logo img{width:42px}
-h1{font-size:24px;letter-spacing:-.4px;margin:0 0 6px}
+h1{font-size:24px;font-weight:700;letter-spacing:-.03em;margin:0 0 6px}
 p{color:var(--sub);margin:0 0 22px}
 .btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:14px 18px;border-radius:13px;background:var(--accent);
-  color:#fff;text-decoration:none;font-weight:600;font-size:15.5px;transition:background .15s}
+  color:#fff;text-decoration:none;font-weight:600;font-size:15.5px;transition:background .15s,transform .2s cubic-bezier(.2,.85,.25,1)}
+.btn:active{transform:scale(.98)}
+.btn:focus-visible{outline:3px solid rgba(0,113,227,.45);outline-offset:3px}
 .btn:hover{background:var(--accent2)}
 .btn.sec{background:transparent;color:var(--text);border:1px solid var(--line);margin-top:10px;font-weight:500}
-.steps{text-align:left;margin:22px 0 0;padding:16px 18px 6px;border-radius:14px;background:color-mix(in srgb,var(--bg) 70%,transparent);font-size:13.5px;color:var(--sub)}
+.steps{text-align:left;margin:22px 0 0;padding:16px 18px 6px;border-radius:14px;background:var(--soft);font-size:13.5px;color:var(--sub)}
 .steps b{color:var(--text);font-weight:600}
 .steps ol{margin:6px 0 10px;padding-left:20px}
 .steps li{margin:4px 0}

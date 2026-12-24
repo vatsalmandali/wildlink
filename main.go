@@ -30,13 +30,14 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 )
 
 //go:embed ui.html install.html icon_192.png w_240.png wildlink.ico stickers
 var uiFS embed.FS
 
 // appVersion can be set at build time with -ldflags "-X main.appVersion=3.0.1".
-var appVersion = "3.0.0"
+var appVersion = "4.0.0"
 
 // defaultGiphyKey can be baked in at build time:
 //
@@ -71,6 +72,8 @@ type Config struct {
 	StartupSet  bool     `json:"startupSet"`
 	NoAutostart bool     `json:"noAutostart,omitempty"`
 	GiphyKey    string   `json:"giphyKey,omitempty"`
+	LastVersion string   `json:"lastVersion,omitempty"` // the version that last ran here
+	WhatsNew    bool     `json:"whatsNew,omitempty"`    // an update arrived and its note hasn't been read yet
 }
 
 type Peer struct {
@@ -214,6 +217,7 @@ func main() {
 	if has("--logon") && a.cfg.NoAutostart {
 		return // started at sign-in, but this person switched that off
 	}
+	updated := a.noteVersion()
 	a.loadHistory()
 	a.loadRefs()
 	a.loadAdmin()
@@ -241,6 +245,13 @@ func main() {
 		go a.adminLoop()
 	}
 	startTray(a)
+	if updated {
+		// Tell whoever is at this computer that it updated itself; the window shows the details.
+		go func() {
+			time.Sleep(3 * time.Second)
+			notifyOS("Wild Link updated", "You now have version "+appVersion+". Open Wild Link to see what's new.")
+		}()
+	}
 
 	mux := a.routes()
 
@@ -289,6 +300,8 @@ func (a *App) routes() *http.ServeMux {
 	mux.HandleFunc("/api/updates", localOnly(a.handleUpdatesInfo))
 	mux.HandleFunc("/api/agent/hosts", localOnly(a.handleAgentHosts))
 	mux.HandleFunc("/api/agent/updated", localOnly(a.handleAgentUpdated))
+	mux.HandleFunc("/api/agent/updating", localOnly(a.handleAgentUpdating))
+	mux.HandleFunc("/api/whatsnew", localOnly(a.handleWhatsNew))
 	mux.HandleFunc("/api/admin/", localOnly(a.handleAdminAPI))
 	stickerFS, _ := fs.Sub(uiFS, "stickers")
 	mux.Handle("/stickers/", localOnlyH(http.StripPrefix("/stickers/", http.FileServer(http.FS(stickerFS)))))
@@ -299,6 +312,7 @@ func (a *App) routes() *http.ServeMux {
 	mux.HandleFunc("/peer/x/begin", a.handleXBegin)
 	mux.HandleFunc("/peer/x/chunk", a.handleXChunk)
 	mux.HandleFunc("/peer/x/end", a.handleXEnd)
+	mux.HandleFunc("/peer/x/abort", a.handleXAbort)
 	mux.HandleFunc("/peer/avatar", a.handlePeerAvatar)
 	// Admin computer only: signed updates and the install page
 	mux.HandleFunc("/update/", a.handleUpdateFiles)
@@ -357,6 +371,46 @@ func (a *App) loadConfig() {
 		a.cfg.StartupSet = true
 		a.saveConfigLocked()
 	}
+}
+
+// noteVersion records which version is running and reports whether this start follows
+// an update. A first install (no profile yet) isn't an update, and neither is a
+// reinstall of the same or an older build.
+func (a *App) noteVersion() bool {
+	prev := a.cfg.LastVersion
+	if prev == appVersion {
+		return false
+	}
+	a.cfg.LastVersion = appVersion
+	// Builds before 4.0 never wrote LastVersion, so a named profile with none is one of those.
+	updated := a.cfg.Name != "" && (prev == "" || newerVersion(appVersion, prev))
+	if updated {
+		a.cfg.WhatsNew = true
+	}
+	a.saveConfigLocked()
+	return updated
+}
+
+// handleWhatsNew: the person has read the note about this version.
+func (a *App) handleWhatsNew(w http.ResponseWriter, r *http.Request) {
+	a.mu.Lock()
+	if a.cfg.WhatsNew {
+		a.cfg.WhatsNew = false
+		a.saveConfigLocked()
+	}
+	a.mu.Unlock()
+	w.WriteHeader(204)
+}
+
+// handleAgentUpdating: the agent has started downloading a new version. The open
+// window says so, so the restart a moment later isn't a surprise.
+func (a *App) handleAgentUpdating(w http.ResponseWriter, r *http.Request) {
+	v := r.URL.Query().Get("v")
+	if len(v) > 20 {
+		v = v[:20]
+	}
+	a.publish(map[string]any{"type": "updating", "version": v})
+	w.WriteHeader(204)
 }
 
 // store records a message once, persists it and pushes it to the UI.
@@ -579,7 +633,7 @@ func (a *App) meEvent() map[string]any {
 		"type": "me", "id": a.cfg.ID, "name": a.cfg.Name, "status": a.cfg.Status, "av": a.cfg.AvatarHash,
 		"ips": localIPs(), "os": runtime.GOOS, "startup": startup, "downloads": a.dlDir, "version": appVersion,
 		"giphyKey": a.giphyKeyLocked(), "tray": hasTray, "installed": isInstalled(), "admin": a.admin != nil,
-		"canPick": nativePickerAvailable,
+		"canPick": nativePickerAvailable, "whatsNew": a.cfg.WhatsNew,
 	}
 	return ev
 }
@@ -976,7 +1030,13 @@ func (a *App) handleUI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	b, _ := uiFS.ReadFile("ui.html")
+	if p := os.Getenv("WILDLINK_UI_FILE"); p != "" { // while working on the interface: no rebuild needed
+		if live, err := os.ReadFile(p); err == nil {
+			b = live
+		}
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
 	w.Write(b)
 }
 
@@ -1518,10 +1578,21 @@ func cleanName(n string) string {
 		if len(ext) > 10 {
 			ext = ""
 		}
-		n = n[:150-len(ext)] + ext
+		// Cut on a whole character: a name ending in half of one can't be saved on a Mac.
+		cut := 150 - len(ext)
+		for cut > 0 && !utf8.RuneStart(n[cut]) {
+			cut--
+		}
+		n = strings.TrimRight(n[:cut], ". ") + ext
 	}
-	switch strings.ToUpper(strings.TrimSuffix(n, filepath.Ext(n))) {
-	case "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "LPT1", "LPT2":
+	// Names Windows reserves, whatever the extension. A Mac can send "aux.mov"; a PC can't save it.
+	stem := strings.ToUpper(n)
+	if i := strings.IndexByte(stem, '.'); i >= 0 {
+		stem = stem[:i]
+	}
+	switch stem = strings.TrimSpace(stem); {
+	case stem == "CON", stem == "PRN", stem == "AUX", stem == "NUL",
+		len(stem) == 4 && (strings.HasPrefix(stem, "COM") || strings.HasPrefix(stem, "LPT")) && stem[3] >= '0' && stem[3] <= '9':
 		n = "_" + n
 	}
 	return n

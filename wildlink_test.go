@@ -21,6 +21,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 // ---------- helpers ----------
@@ -279,9 +280,84 @@ func TestCancelStopsTransfer(t *testing.T) {
 	}
 	time.Sleep(time.Second)
 	a.mu.Lock()
-	defer a.mu.Unlock()
 	if len(a.history) != 0 || len(a.cancels) != 0 {
+		a.mu.Unlock()
 		t.Fatalf("cancelled transfer still stored: %d msgs, %d active", len(a.history), len(a.cancels))
+	}
+	a.mu.Unlock()
+	// The recipient is told, so it stops waiting and keeps nothing.
+	b.mu.Lock()
+	waiting := len(b.rx)
+	b.mu.Unlock()
+	if waiting != 0 {
+		t.Fatalf("recipient still waiting for %d cancelled transfer(s)", waiting)
+	}
+	left, _ := filepath.Glob(filepath.Join(b.dlDir, ".wildlink-part-*"))
+	if len(left) != 0 {
+		t.Fatalf("recipient kept pieces of a cancelled transfer: %v", left)
+	}
+}
+
+// Names have to be savable on both Windows and macOS, whichever one sent them.
+func TestCleanNameWorksOnBothSystems(t *testing.T) {
+	for in, want := range map[string]string{
+		`shot 12: "final"?.mov`: `shot 12_ _final__.mov`,
+		"aux.mov":               "_aux.mov",
+		"COM7.tar.gz":           "_COM7.tar.gz",
+		"lpt9":                  "_lpt9",
+		"command.txt":           "command.txt",
+		"notes. ":               "notes",
+		"..hidden":              "hidden",
+		"a/b\\c.txt":            "a_b_c.txt",
+	} {
+		if got := cleanName(in); got != want {
+			t.Errorf("cleanName(%q) = %q, want %q", in, got, want)
+		}
+	}
+	long := strings.Repeat("ફાઇલ", 30) + ".mp4" // 120 Gujarati letters, 360 bytes
+	got := cleanName(long)
+	if !utf8.ValidString(got) || len(got) > 150 || !strings.HasSuffix(got, ".mp4") {
+		t.Errorf("long name cut badly: valid=%v len=%d %q", utf8.ValidString(got), len(got), got)
+	}
+}
+
+// ---------- update notes ----------
+
+func TestNoteVersion(t *testing.T) {
+	cases := []struct {
+		name, prev string
+		want       bool
+	}{
+		{"", "", false},             // first install: no profile yet, nothing to announce
+		{"Asha", "", true},          // came from a build before 4.0, which never recorded its version
+		{"Asha", "3.0.0", true},     // a normal update
+		{"Asha", appVersion, false}, // same version started again
+		{"Asha", "99.0.0", false},   // an older build put back by hand
+	}
+	for _, c := range cases {
+		a := newTestApp(t, c.name)
+		a.cfg.LastVersion = c.prev
+		if got := a.noteVersion(); got != c.want || a.cfg.WhatsNew != c.want {
+			t.Errorf("name=%q prev=%q: updated=%v whatsNew=%v, want %v", c.name, c.prev, got, a.cfg.WhatsNew, c.want)
+		}
+		if a.cfg.LastVersion != appVersion {
+			t.Errorf("name=%q prev=%q: LastVersion=%q", c.name, c.prev, a.cfg.LastVersion)
+		}
+		if a.noteVersion() {
+			t.Errorf("name=%q prev=%q: announced the same update twice", c.name, c.prev)
+		}
+	}
+	// Reading the note clears it, and it stays cleared across a restart.
+	a := newTestApp(t, "Asha")
+	a.noteVersion()
+	srv := serve(t, a, nil)
+	if resp := post(t, srv.URL+"/api/whatsnew", nil); resp.StatusCode != 204 {
+		t.Fatalf("whatsnew status %d", resp.StatusCode)
+	}
+	b := &App{dataDir: a.dataDir}
+	b.loadConfig()
+	if b.cfg.WhatsNew || b.cfg.LastVersion != appVersion {
+		t.Fatalf("after reading: whatsNew=%v lastVersion=%q", b.cfg.WhatsNew, b.cfg.LastVersion)
 	}
 }
 

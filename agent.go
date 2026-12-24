@@ -20,6 +20,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -170,6 +171,7 @@ func (ag *Agent) check(host string, force bool) bool {
 	ag.mu.Lock()
 	ag.status, ag.target = "downloading", man.Version
 	ag.mu.Unlock()
+	ag.notifyAppUpdating(man.Version)
 	log.Printf("downloading %s %s from %s", f.Name, man.Version, host)
 	staged := stagingPath(ag)
 	if err := downloadVerified(host, f, staged); err != nil {
@@ -282,6 +284,19 @@ func localAppHosts() []string {
 func notifyAppUpdated() {
 	c := &http.Client{Timeout: 3 * time.Second}
 	if resp, err := c.Post(fmt.Sprintf("http://127.0.0.1:%d/api/agent/updated", httpPort), "application/json", nil); err == nil {
+		resp.Body.Close()
+	}
+}
+
+// notifyAppUpdating tells the app (and so its open window) that an update is on its way in.
+func (ag *Agent) notifyAppUpdating(version string) {
+	if ag.app != nil {
+		ag.app.publish(map[string]any{"type": "updating", "version": version})
+		return
+	}
+	c := &http.Client{Timeout: 2 * time.Second}
+	u := fmt.Sprintf("http://127.0.0.1:%d/api/agent/updating?v=%s", httpPort, url.QueryEscape(version))
+	if resp, err := c.Post(u, "application/json", nil); err == nil {
 		resp.Body.Close()
 	}
 }

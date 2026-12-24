@@ -37,10 +37,12 @@ import (
 )
 
 const (
-	chunkSize   = 4 << 20
-	xferWorkers = 4 // parallel connections per recipient
-	peerGate    = 4 // recipients served at once when sending to Everyone
+	chunkSize = 4 << 20
+	peerGate  = 4 // recipients served at once when sending to Everyone
 )
+
+// xferWorkers is how many connections carry one file to one recipient.
+var xferWorkers = 4
 
 var crcTable = crc32.MakeTable(crc32.Castagnoli)
 
@@ -52,7 +54,7 @@ var (
 		WriteBufferSize:       256 << 10,
 		ReadBufferSize:        256 << 10,
 		DisableCompression:    true,
-		MaxIdleConnsPerHost:   xferWorkers * 2,
+		MaxIdleConnsPerHost:   32,
 		IdleConnTimeout:       90 * time.Second,
 		ResponseHeaderTimeout: 2 * time.Minute,
 	}}
@@ -209,6 +211,7 @@ func (a *App) sendMessageFile(peers []Peer, m Message, src fileSrc, path string,
 	}
 	wg.Wait()
 	if ctx.Err() != nil {
+		a.abortAt(peers, m.ID)
 		finish("cancelled")
 		return 499, "cancelled"
 	}
@@ -222,6 +225,30 @@ func (a *App) sendMessageFile(peers []Peer, m Message, src fileSrc, path string,
 		return 207, "sent, but not to: " + strings.Join(failed, ", ")
 	}
 	return 204, ""
+}
+
+// abortAt tells each recipient that a cancelled transfer isn't coming, so it stops
+// showing "Receiving" and throws away the pieces it had. Older versions answer 404
+// and tidy up by themselves later.
+func (a *App) abortAt(peers []Peer, id string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	var wg sync.WaitGroup
+	for _, p := range peers {
+		if !supportsChunks(p) {
+			continue
+		}
+		wg.Add(1)
+		go func(p Peer) {
+			defer wg.Done()
+			u := fmt.Sprintf("http://%s:%d/peer/x/abort?id=%s", p.IP, p.Port, url.QueryEscape(id))
+			req, _ := http.NewRequestWithContext(ctx, "POST", u, nil)
+			if resp, err := quickHTTP.Do(req); err == nil {
+				resp.Body.Close()
+			}
+		}(p)
+	}
+	wg.Wait()
 }
 
 type xBeginReq struct {
@@ -690,6 +717,7 @@ type rxState struct {
 	touched time.Time
 	finish  func(string)
 	saved   time.Time
+	closed  bool // cancelled by the sender: the file is shut and its pieces are gone
 }
 
 func (st *rxState) missing() []int {
@@ -876,6 +904,11 @@ func (a *App) handleXChunk(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	st.mu.Lock()
+	if st.closed {
+		st.mu.Unlock()
+		http.Error(w, "transfer cancelled", 410)
+		return
+	}
 	if st.have[i] {
 		undo() // a retry of a piece we already had
 	} else {
@@ -905,6 +938,11 @@ func (a *App) handleXEnd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	st.mu.Lock()
+	if st.closed {
+		st.mu.Unlock()
+		http.Error(w, "transfer cancelled", 410)
+		return
+	}
 	if st.count < st.n {
 		missing := st.missing()
 		st.mu.Unlock()
@@ -913,6 +951,7 @@ func (a *App) handleXEnd(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]any{"missing": missing})
 		return
 	}
+	st.closed = true
 	err := st.f.Close()
 	a.mu.Lock()
 	delete(a.rx, id)
@@ -940,6 +979,36 @@ func (a *App) handleXEnd(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(204)
 }
 
+// handleXAbort: the sender cancelled. Stop waiting, and remove what had arrived.
+func (a *App) handleXAbort(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "POST only", 405)
+		return
+	}
+	id := r.URL.Query().Get("id")
+	a.mu.Lock()
+	st := a.rx[id]
+	delete(a.rx, id)
+	a.mu.Unlock()
+	if st == nil {
+		http.Error(w, "unknown transfer", 404)
+		return
+	}
+	st.mu.Lock()
+	if st.closed { // it finished, or was swept, a moment earlier
+		st.mu.Unlock()
+		w.WriteHeader(204)
+		return
+	}
+	st.closed = true
+	st.f.Close()
+	os.Remove(st.part)
+	os.Remove(st.part + ".map")
+	st.mu.Unlock()
+	st.finish("cancelled")
+	w.WriteHeader(204)
+}
+
 // rxSweeper closes transfers whose sender went away (their pieces stay on disk for a
 // day, so the sender can still resume).
 func (a *App) rxSweeper() {
@@ -959,10 +1028,16 @@ func (a *App) rxSweeper() {
 		a.mu.Unlock()
 		for _, st := range stale {
 			st.mu.Lock()
-			st.saveMapLocked()
-			st.f.Close()
+			was := st.closed
+			if !was {
+				st.saveMapLocked()
+				st.f.Close()
+				st.closed = true
+			}
 			st.mu.Unlock()
-			st.finish("failed")
+			if !was {
+				st.finish("failed")
+			}
 		}
 	}
 }

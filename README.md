@@ -6,13 +6,13 @@ Wild Link is an office messenger and file-transfer app for Windows and Mac compu
 
 - **Chat** with everyone at once or one person privately, with stickers, GIFs and message deletion (for me / for everyone).
 - **Profiles**: each person sets a name, a photo and a status line ("3D team · in a meeting").
-- **Big files, fast**: photos, videos and documents of any size go straight from one computer to the other. Files are split into 4 MB pieces sent over several connections at once. Each piece is checksummed, and a transfer that's cut off resumes where it stopped. Files picked with the + button (Windows) are sent from where they are, with no copy and no wait. Dropped files start sending while they're still being copied in. Each transfer shows speed and time left, and can be cancelled.
-- **Automatic updates from the admin's computer**: publish once and every computer updates itself, with nobody clicking anything.
+- **Big files, fast**: photos, videos and documents of any size go straight from one computer to the other. Files are split into 4 MB pieces sent over several connections at once. Each piece is checksummed, and a transfer that's cut off resumes where it stopped. Files picked with the + button (Windows) are sent from where they are, with no copy and no wait. Dropped files start sending while they're still being copied in. Each transfer shows speed and time left, and can be cancelled; a cancelled transfer clears on both computers.
+- **Automatic updates from the admin's computer**: publish once and every computer updates itself, with nobody clicking anything. Afterwards each person gets a system notification and a short "what's new" note in the app.
 - **Admin screen**: lists every computer that's switched on, which Wild Link version it runs, and installs Wild Link on the ones that don't have it.
 
 ## Setting up an office
 
-1. **Admin computer.** Install Wild Link, then *Settings → Admin → Load admin key…* and choose `WildLink-Admin.key`. An **Admin** button appears at the bottom left. Keep a backup of the key file somewhere safe: whoever has it can push software to every computer, and without it you can't publish updates.
+1. **Admin computer.** Install Wild Link, then *Settings → Admin → Load admin key…* and choose `WildLink-Admin.key`. An **Admin** button (a shield) appears at the top of the sidebar, next to Settings. Keep a backup of the key file somewhere safe: whoever has it can push software to every computer, and without it you can't publish updates.
 2. **Publish.** *Admin → Publish from file…* and pick `WildLink-X.Y.Z-update.zip`, or click *Check GitHub for updates*.
 3. **Every other computer.** It needs Wild Link once. Either:
    - open the **install link** shown on the Admin screen (`http://<admin-ip>:47821/get`) on that computer and click *Download*, or
@@ -24,7 +24,7 @@ After that first install, nobody touches those computers again: every version yo
 
 - The admin's Wild Link signs a small manifest (version plus SHA-256 of each file) with the Ed25519 admin key, and serves it with the files on port 47821.
 - Each computer runs an **update agent**. On Windows it's a scheduled task (`WildLinkAgent`) that runs `WildLink.exe --agent` as SYSTEM, so it can replace the program in Program Files. On the Mac it runs inside the app.
-- The agent is nudged when the admin publishes. It also hears the admin's announcement and checks every 20 minutes anyway. It downloads the new build, verifies the signature against the public key compiled into Wild Link, checks the SHA-256, swaps the program file and restarts. The open chat window reconnects by itself.
+- The agent is nudged when the admin publishes. It also hears the admin's announcement and checks every 20 minutes anyway. It downloads the new build, verifies the signature against the public key compiled into Wild Link, checks the SHA-256, swaps the program file and restarts. An open chat window shows "Updating…", reconnects by itself, and then shows what changed. If the window was closed, a system notification says Wild Link was updated. The note's text lives in `NEWS` at the top of the script in `ui.html`: edit it for each release.
 - Nothing unsigned is ever installed, and versions never go backwards. Updates are fetched only from private LAN addresses.
 
 Ports: TCP 47821 (chat, files, updates), UDP 47822 (discovery), TCP 47823 (update agent). The Windows installer opens all three for `WildLink.exe` on every network type.
@@ -42,7 +42,7 @@ Requires Go 1.22+ (no other dependencies) and NSIS.
 
 ```
 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-H windowsgui -s -w" -o WildLink.exe .
-makensis -DVERSION=3.0.0 installer.nsi     # WildLink-Setup.exe
+makensis -DVERSION=4.0.0 installer.nsi     # WildLink-Setup.exe
 go test ./...
 ```
 
