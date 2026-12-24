@@ -58,7 +58,8 @@ jobs:
             WildLink-Setup.exe
 
   mac:
-    runs-on: macos-latest
+    # Intel runner: the Apple Silicon pool was too busy to start this job. The build targets both architectures either way.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -104,6 +105,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the update note below needs history
       - uses: actions/download-artifact@v4
         with:
           path: dist
@@ -116,7 +119,8 @@ jobs:
           mkdir -p "u/WildLink-$V"
           cp dist/windows/WildLink.exe dist/windows/WildLink-Setup.exe dist/mac/WildLink-mac.zip "u/WildLink-$V/"
           echo "$V" > "u/WildLink-$V/version.txt"
-          git log -1 --format=%s > "u/WildLink-$V/notes.txt"
+          # the note people see: the title of the commit that set this version
+          git log -1 --format=%s -- main.go > "u/WildLink-$V/notes.txt"
           (cd u && zip -qr "../WildLink-$V-update.zip" "WildLink-$V")
           echo "version=$V" >> "$GITHUB_OUTPUT"
 
