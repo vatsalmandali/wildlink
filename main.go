@@ -37,7 +37,7 @@ import (
 var uiFS embed.FS
 
 // appVersion can be set at build time with -ldflags "-X main.appVersion=3.0.1".
-var appVersion = "4.0.0"
+var appVersion = "4.1.0"
 
 // defaultGiphyKey can be baked in at build time:
 //
