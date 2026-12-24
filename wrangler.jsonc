@@ -1,0 +1,10 @@
+// The public download page (site/), served from Cloudflare at
+// https://link.wildchildstudios.com/download - the same way WildLaser's page is.
+// Its buttons point at the newest GitHub release, so it never needs redeploying
+// for a new version. To put it online:  npx wrangler login   then   npx wrangler deploy
+{
+  "name": "wildlink",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./site" },
+  "routes": [{ "pattern": "link.wildchildstudios.com", "custom_domain": true }]
+}

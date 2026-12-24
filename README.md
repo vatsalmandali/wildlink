@@ -29,6 +29,10 @@ After that first install, nobody touches those computers again: every version yo
 
 Ports: TCP 47821 (chat, files, updates), UDP 47822 (discovery), TCP 47823 (update agent). The Windows installer opens all three for `WildLink.exe` on every network type.
 
+## Public download page
+
+`site/` is a one-page download site, served by Cloudflare at https://link.wildchildstudios.com/download (settings in `wrangler.jsonc`). Its buttons point at the newest GitHub release, so a new version needs no change there. After editing the page: `npx wrangler deploy`.
+
 ## Releasing a new version
 
 1. Raise `appVersion` in `main.go`.

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wild Link</title>
+<meta name="description" content="The office messenger for chatting and sending big files to colleagues on your network.">
+<meta name="theme-color" content="#f4f4f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#18181a" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" href="icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Wild Link">
+<meta property="og:description" content="The office messenger for chatting and sending big files to colleagues on your network.">
+<style>
+:root{color-scheme:light dark;--bg:#f4f4f6;--card:#fff;--soft:#f4f4f6;--text:#1d1d1f;--sub:#5e5e66;--line:rgba(0,0,0,.08);--accent:#0071e3;--press:#0062c4;--link:#0066cc}
+@media (prefers-color-scheme:dark){:root{--bg:#18181a;--card:#202023;--soft:#2a2a2e;--text:#f5f5f7;--sub:#a9a9b1;--line:rgba(255,255,255,.1);--accent:#0a6fe0;--press:#2a86ee;--link:#4aa3ff}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--text);padding:24px;
+  font:15px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+main{background:var(--card);border-radius:22px;padding:40px 34px 28px;width:100%;max-width:460px;text-align:center;
+  box-shadow:0 0 0 1px var(--line),0 30px 80px -40px rgba(0,0,0,.35)}
+.logo{width:68px;height:68px;border-radius:17px;background:#111113;display:grid;place-items:center;margin:0 auto 18px;box-shadow:0 10px 24px -10px rgba(0,0,0,.5)}
+.logo img{width:44px;display:block}
+h1{font-size:26px;font-weight:700;letter-spacing:-.03em;line-height:1.15;margin:0 0 4px}
+.by{font-size:13px;color:var(--sub);margin:0 0 14px}
+.lead{color:var(--sub);margin:0 0 24px;text-wrap:balance}
+.btn{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;height:50px;border-radius:13px;background:var(--accent);color:#fff;
+  text-decoration:none;font-weight:600;font-size:15.5px;transition:background-color .15s ease,transform .2s cubic-bezier(.2,.85,.25,1)}
+.btn:hover{background:var(--press)}
+.btn:active{transform:scale(.98);transition-duration:.08s}
+.btn + .btn{margin-top:10px}
+.btn.sec{background:var(--soft);color:var(--text)}
+.btn.sec:hover{background:var(--line)}
+a:focus-visible,summary:focus-visible{outline:3px solid rgba(0,113,227,.5);outline-offset:3px;border-radius:13px}
+svg{flex:none}
+.info{font-size:12.5px;color:var(--sub);margin:12px 0 0}
+details{text-align:left;margin-top:12px;border-radius:14px;background:var(--soft);font-size:13.5px;color:var(--sub)}
+details:first-of-type{margin-top:24px}
+summary{padding:13px 16px;font-weight:600;color:var(--text);cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";width:7px;height:7px;border-right:1.8px solid var(--sub);border-bottom:1.8px solid var(--sub);transform:rotate(45deg);transition:transform .2s ease;margin:-3px 4px 0 0}
+details[open] summary::after{transform:rotate(225deg);margin-top:4px}
+ol{margin:0;padding:0 18px 14px 36px}
+li{margin:5px 0}
+b{color:var(--text);font-weight:600}
+.foot{margin:22px 0 0;font-size:12px;color:var(--sub)}
+.foot a{color:var(--link);text-decoration:none}
+.foot a:hover{text-decoration:underline}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <div class="logo"><img src="w.png" alt=""></div>
+  <h1>Wild Link</h1>
+  <p class="by">by Wildchild Studios</p>
+  <p class="lead">Chat and send files of any size to colleagues on your office network. No internet needed once it's installed.</p>
+
+  <a class="btn" href="https://github.com/vatsalmandali/wildlink/releases/latest/download/WildLink-Setup.exe">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg>
+    Download for Windows</a>
+  <a class="btn sec" href="https://github.com/vatsalmandali/wildlink/releases/latest/download/WildLink.dmg">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg>
+    Download for Mac</a>
+  <p class="info">Always the newest version. Windows 10 and 11, macOS 11 or later.</p>
+
+  <details>
+    <summary>Installing on Windows</summary>
+    <ol>
+      <li>Open <b>WildLink-Setup.exe</b> from your Downloads.</li>
+      <li>If Windows shows "Windows protected your PC", click <b>More info</b>, then <b>Run anyway</b>.</li>
+      <li>Click <b>Yes</b> when asked. It installs in a few seconds and opens Wild Link.</li>
+    </ol>
+  </details>
+  <details>
+    <summary>Installing on a Mac</summary>
+    <ol>
+      <li>Open <b>WildLink.dmg</b> from Downloads and drag <b>Wild Link</b> into <b>Applications</b>.</li>
+      <li>The first time, right-click <b>Wild Link</b> in Applications and choose <b>Open</b>, then <b>Open</b> again.</li>
+      <li>On macOS 15 or later: try to open it once, then go to <b>System Settings</b>, <b>Privacy &amp; Security</b> and click <b>Open Anyway</b>.</li>
+    </ol>
+  </details>
+
+  <p class="foot">Type your name when it opens and you're in. After this, Wild Link updates itself when your office admin publishes a new version.</p>
+</main>
+</body>
+</html>
