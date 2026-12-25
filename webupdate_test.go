@@ -268,3 +268,26 @@ func TestAgentLooksAtThePageAndDoesNotBlameItForBeingAway(t *testing.T) {
 	}
 	time.Sleep(200 * time.Millisecond) // let the nudged look finish before the page goes away
 }
+
+func TestUnnamedCopyAsksForANameEvenWhenStartedQuietly(t *testing.T) {
+	for _, c := range []struct {
+		background bool
+		name       string
+		want       bool
+	}{
+		{false, "", true}, {false, "Asha", true}, // opened by the person
+		{true, "Asha", false},                // sign-in start, already set up: stay in the tray
+		{true, "", true}, {true, "  ", true}, // sign-in or remote install, nobody named it yet
+	} {
+		if got := opensWindowAtStart(c.background, c.name); got != c.want {
+			t.Errorf("background=%v name=%q: window %v, want %v", c.background, c.name, got, c.want)
+		}
+	}
+	// and until it has a name, nobody else is told it exists
+	if an, ok := newTestApp(t, "").myAnnouncement(); ok {
+		t.Fatalf("an unnamed copy announced itself: %+v", an)
+	}
+	if _, ok := newTestApp(t, "Asha").myAnnouncement(); !ok {
+		t.Fatal("a named copy did not announce itself")
+	}
+}

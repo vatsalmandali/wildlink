@@ -50,7 +50,7 @@ The lines run `site/win` and `site/mac`, which download the newest release, inst
 2. Commit, then `git tag vX.Y.Z && git push origin vX.Y.Z`.
 3. GitHub Actions builds the Windows installer, the native Mac app (on a Mac runner) and `WildLink-X.Y.Z-update.zip`, and publishes a release.
 4. On the admin computer, open *Admin → Check GitHub for updates → Publish*. The office updates within a minute.
-5. Still on the admin computer, run `sh publish-web.sh`. It copies the manifest Admin just signed to the landing page, and every other computer with Wild Link 4.1.3 or later updates itself within the hour.
+5. Still on the admin computer, run `sh publish-web.sh`. It copies the manifest Admin just signed to the landing page, and every other computer with Wild Link 4.1.3 or later updates itself within the hour. Commit `site/update/` afterwards, so a later deploy of the page doesn't take the version off it.
 
 ## Building by hand
 

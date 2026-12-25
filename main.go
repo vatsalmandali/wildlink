@@ -155,6 +155,14 @@ var (
 	uiURL     = fmt.Sprintf("http://127.0.0.1:%d/", httpPort)
 )
 
+// opensWindowAtStart says whether Wild Link shows its window when it starts. A copy
+// nobody has named yet does even when it was started quietly (at sign-in, or after an
+// install from the admin's computer): it asks for the person's name, and stays
+// invisible to everyone else until it has one.
+func opensWindowAtStart(background bool, name string) bool {
+	return !background || strings.TrimSpace(name) == ""
+}
+
 func main() {
 	args := os.Args[1:]
 	has := func(flag string) bool {
@@ -274,10 +282,7 @@ func main() {
 
 	mux := a.routes()
 
-	// A copy nobody has named yet opens its window even when it was started quietly
-	// (at sign-in, or after an install from the admin's computer): it asks for the
-	// person's name, and stays invisible to everyone else until it has one.
-	if !background || a.cfg.Name == "" {
+	if opensWindowAtStart(background, a.cfg.Name) {
 		go func() { time.Sleep(300 * time.Millisecond); openWindow() }()
 	}
 	log.Printf("Wild Link %s listening on :%d", appVersion, httpPort)
