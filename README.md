@@ -5,6 +5,8 @@ Wild Link is an office messenger and file-transfer app for Windows and Mac compu
 ## What it does
 
 - **Chat** with everyone at once or one person privately, with stickers, GIFs and message deletion (for me / for everyone).
+- **Reactions and emoji**: point at a message (or right-click it) and pick an emoji; everyone in that chat sees it under the message, and picking the same one again takes it back. One reaction per person per message. A full emoji picker with search sits beside stickers and GIFs. On Windows the emoji are drawn with a bundled glossy emoji font (Google's Noto), close to the look of a Mac, which uses Apple's own.
+- **GIF search for everyone**: nobody needs a GIPHY key. Every copy asks the landing page, which keeps the one key (see "GIF search" below).
 - **Nobody has to be online**: a message or file for someone whose Wild Link is closed waits on the sender's computer (`outbox.json`) and is delivered by itself, in order, as soon as that person is heard on the network again, including after the sender restarts. It shows "Will be delivered when … is online" until then, and is given up on after 30 days.
 - **Profiles**: each person sets a name, a photo and a status line ("3D team · in a meeting").
 - **Big files, fast**: photos, videos and documents of any size go straight from one computer to the other. Files are split into 4 MB pieces sent over several connections at once. Each piece is checksummed, and a transfer that's cut off resumes where it stopped. Files picked with the + button (Windows) are sent from where they are, with no copy and no wait. Dropped files start sending while they're still being copied in. Each transfer shows speed and time left, and can be cancelled; a cancelled transfer clears on both computers.
@@ -43,6 +45,23 @@ curl -fsSL https://link.wildchildstudios.com/mac | sh    # Mac: Terminal
 ```
 
 The lines run `site/win` and `site/mac`, which download the newest release, install it and open it. The builds aren't signed by a verified publisher, so the same files downloaded in a browser stop at "Windows protected your PC" or Apple's "could not verify"; a file fetched from a terminal isn't marked as an internet download, so those screens don't come up. Windows still asks the usual "allow this app to make changes" question. `.github/workflows/install-test.yml` runs the Mac line on GitHub's Macs whenever `site/mac` changes.
+
+## GIF search
+
+`worker.js` runs on the landing page beside the static files. Wild Link on every computer asks it for GIFs (`/gif/trending`, `/gif/search?q=`), and it asks GIPHY with the one key, which is stored at Cloudflare as a secret and is never in this repository or in the app. A free GIPHY key allows 100 searches an hour for everybody together, so the worker remembers each answer (trending for 10 minutes, a search for an hour) and keeps handing out the last one it had if GIPHY says the hour is used up.
+
+Setting the key, once, on a computer that is signed in to Cloudflare (`npx wrangler login`):
+
+```
+npx wrangler deploy
+npx wrangler secret put GIPHY_KEY
+```
+
+The second line asks for the key and stores it. Until it is set the GIF tab says search isn't available, and offers a box for a person to paste a key of their own, which that one computer then uses directly. Versions before 4.1.4 don't know about the landing page's search and only work with a key of their own.
+
+## Emoji
+
+`emoji/Noto-3D-watch.ttf` is Google's Noto emoji font (3D style, SIL Open Font License, `emoji/LICENSE`). It is built into the Windows and Linux programs and the window uses it for every emoji; the Mac program leaves it out and shows Apple's. It is why the Windows program is about 35 MB larger than before 4.1.4. The picker's list is `emoji/list.json`, made by `python emoji/make_list.py path/to/emoji-test.txt` from Unicode's emoji list.
 
 ## Releasing a new version
 

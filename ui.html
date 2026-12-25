@@ -30,9 +30,9 @@
   --shadow-pop:0 0 0 1px rgba(15,17,24,.08),0 18px 44px -14px rgba(15,17,24,.36),0 3px 10px -3px rgba(15,17,24,.10);
   --shadow-sheet:0 0 0 1px rgba(15,17,24,.08),0 40px 90px -24px rgba(15,17,24,.50),0 8px 22px -8px rgba(15,17,24,.12);
   --out:cubic-bezier(.2,.85,.25,1); --spring:cubic-bezier(.3,1.35,.5,1);
-  --display:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+  --display:"WL Emoji",-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
   color-scheme:light;
-  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  font-family:"WL Emoji",-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
   font-size:14px;
 }
 :root[data-theme="dark"]{
@@ -191,6 +191,22 @@ header .sub{color:var(--sub);font-size:11.5px;line-height:1.3;white-space:nowrap
 .mine .line:last-of-type > .bub::before{left:auto;right:-7px;background:var(--accent2);border-radius:0 0 0 16px}
 .mine .line:last-of-type > .bub::after{left:auto;right:-10px;border-radius:0 0 0 10px}
 .line > .bub.media::before,.line > .bub.media::after,.line > .bub.stk::before,.line > .bub.stk::after,.line > .bub.gone::before,.line > .bub.gone::after{content:none}
+/* a message that is only one to three emoji is shown large, without a bubble */
+.bub.jumbo,.mine .bub.jumbo{background:none;color:var(--text);padding:2px 2px 0;font-size:46px;line-height:1.16;cursor:default}
+.bub.jumbo[data-n="2"]{font-size:40px}.bub.jumbo[data-n="3"]{font-size:34px}
+.line > .bub.jumbo::before,.line > .bub.jumbo::after{content:none}
+/* reactions: small chips that hang off the lower edge of the message */
+.rx{display:flex;flex-wrap:wrap;gap:4px;margin:-7px 12px 3px;position:relative;z-index:1;max-width:calc(100% - 24px)}
+.grp.mine .rx{justify-content:flex-end}
+.rx button{display:inline-flex;align-items:center;gap:4px;height:25px;min-width:32px;justify-content:center;padding:0 8px;border-radius:99px;background:var(--solid);
+  box-shadow:0 0 0 1px var(--line2),0 3px 8px -4px rgba(15,17,24,.35);font-size:14.5px;line-height:1;transition:transform .24s var(--out),box-shadow .14s ease}
+.rx button b{font-size:11.5px;font-weight:640;color:var(--sub);font-variant-numeric:tabular-nums}
+.rx button.own{background:linear-gradient(var(--accent-soft),var(--accent-soft)),var(--solid);box-shadow:0 0 0 1.5px var(--accent-text),0 3px 8px -4px rgba(15,17,24,.35)}
+.rx button.own b{color:var(--accent-text)}
+.rx button:hover{transform:scale(1.07)}
+.rx button:active{transform:scale(.93);transition-duration:.08s}
+.rx button.in{animation:rxin .4s var(--spring) both}
+@keyframes rxin{from{opacity:0;transform:scale(.4) translateY(6px)}}
 .bub a{color:inherit;text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1px;cursor:pointer}
 .bub.gone,.mine .bub.gone{background:none;box-shadow:inset 0 0 0 1px var(--line2);color:var(--faint);font-size:13px;cursor:default}
 .more{opacity:0;color:var(--faint);border-radius:50%;width:28px;height:28px;display:grid;place-items:center;flex:none;transition:opacity .14s ease,background-color .14s ease}
@@ -309,6 +325,14 @@ main.dragging .drop{opacity:1;visibility:visible;transform:none;transition:opaci
 .mi.danger:hover svg,.mi.danger:focus-visible svg{color:#fff}
 .menu{position:fixed;padding:6px;min-width:204px;z-index:40}
 .menu hr{border:0;border-top:1px solid var(--line);margin:5px 9px}
+.menu.solo{border-radius:99px;min-width:0;padding:5px}
+.rrow{display:flex;gap:2px;padding:1px}
+.rq{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:23px;line-height:1;flex:none;transition:transform .22s var(--spring),background-color .14s ease}
+.rq:hover,.rq:focus-visible{background:var(--fill2);transform:scale(1.2);outline:none}
+.rq:active{transform:scale(.9);transition-duration:.08s}
+.rq.on{background:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent-text)}
+.rq.add{color:var(--sub);background:var(--fill)}
+.rq.add:hover,.rq.add:focus-visible{color:var(--text);transform:none;background:var(--fill3)}
 .picker{bottom:calc(100% - 20px);right:14px;width:min(400px,calc(100% - 28px));height:min(440px,calc(100vh - 170px));display:flex;flex-direction:column;overflow:hidden;border-radius:20px;transform-origin:calc(100% - 60px) 100%}
 .ptabs{display:flex;align-items:center;gap:8px;padding:12px 10px 8px 14px}
 .seg{display:inline-flex;background:var(--fill2);border-radius:99px;padding:2px}
@@ -331,6 +355,19 @@ main.dragging .drop{opacity:1;visibility:visible;transform:none;transition:opaci
 .ggrid .cell{break-inside:avoid;margin-bottom:6px}
 .ggrid .pick{padding:0;background:var(--fill);border-radius:11px;overflow:hidden;display:block;aspect-ratio:auto}
 .ggrid img{width:100%;display:block}
+.ptitle{font-size:13px;font-weight:650;padding:4.5px 2px}
+.picker:not(.reacting) .ptitle,.picker.reacting .seg{display:none}
+.epane{display:flex;flex-direction:column;overflow:hidden;padding:0}
+.ehead{flex:none;padding:3px 14px 6px}
+.escroll{flex:1;min-height:0;overflow-y:auto;padding:0 14px 14px}
+.escroll .plabel:first-child{padding-top:6px}
+.ecats{display:flex;gap:2px;padding:9px 0 0}
+.ecats button{flex:1;height:30px;border-radius:9px;font-size:17px;line-height:1;display:grid;place-items:center;filter:saturate(.75);opacity:.8;transition:background-color .14s ease,opacity .14s ease,filter .14s ease}
+.ecats button:hover,.ecats button:focus-visible{background:var(--fill2);opacity:1;filter:none}
+.egrid{display:grid;grid-template-columns:repeat(8,1fr);gap:1px;content-visibility:auto;contain-intrinsic-size:auto 320px}
+.em{aspect-ratio:1;border-radius:10px;font-size:25px;line-height:1;display:grid;place-items:center;transition:transform .2s var(--out),background-color .12s ease}
+.em:hover,.em:focus-visible{background:var(--fill2);transform:scale(1.16);outline:none}
+.em:active{transform:scale(.9);transition-duration:.08s}
 .pnote{color:var(--sub);font-size:12.5px;padding:2px 2px 10px;line-height:1.5;column-span:all}
 .giphy{font-size:10.5px;color:var(--faint);text-align:right;padding-top:10px}
 
@@ -540,16 +577,29 @@ button.item:hover,label.item:hover{background:var(--fill)}
       <button class="mi" id="pickMedia" role="menuitem"></button>
       <button class="mi" id="pickFiles" role="menuitem"></button>
     </div>
-    <div class="pop picker" id="picker" role="dialog" aria-label="Stickers and GIFs">
+    <div class="pop picker" id="picker" role="dialog" aria-label="Emoji, stickers and GIFs">
       <div class="ptabs">
         <span class="seg" role="tablist">
-          <button role="tab" id="tabStickers" aria-selected="true">Stickers</button>
+          <button role="tab" id="tabEmoji" aria-selected="true">Emoji</button>
+          <button role="tab" id="tabStickers" aria-selected="false">Stickers</button>
           <button role="tab" id="tabGifs" aria-selected="false">GIFs</button>
         </span>
+        <span class="ptitle">React to this message</span>
         <span class="grow"></span>
         <button class="ibtn press" id="pClose" aria-label="Close"></button>
       </div>
-      <div class="ppane" id="paneStickers">
+      <div class="ppane epane" id="paneEmoji">
+        <div class="ehead">
+          <input class="tf" id="emojiQ" type="search" placeholder="Search emoji" autocomplete="off" aria-label="Search emoji">
+          <div class="ecats" id="emojiCats" role="group" aria-label="Jump to a group"></div>
+        </div>
+        <div class="escroll" id="emojiScroll">
+          <div id="emojiHits" hidden></div>
+          <div id="emojiRecent"></div>
+          <div id="emojiAll"></div>
+        </div>
+      </div>
+      <div class="ppane" id="paneStickers" hidden>
         <div class="plabel">Wild Link pack</div>
         <div class="sgrid" id="builtinGrid"></div>
         <div class="plabel">My stickers <button class="link" id="addSticker">Add image</button></div>
@@ -558,7 +608,7 @@ button.item:hover,label.item:hover{background:var(--fill)}
       <div class="ppane" id="paneGifs" hidden>
         <input class="tf" id="gifQ" type="search" placeholder="Search GIPHY" autocomplete="off">
         <div id="gifSetup" hidden style="padding:4px 0 0">
-          <div class="hint" id="gifSetupMsg">To search GIFs, paste a free GIPHY API key. You can create one in a minute at <a href="https://developers.giphy.com/dashboard/" target="_blank" rel="noopener">developers.giphy.com</a>.</div>
+          <div class="hint" id="gifSetupMsg">GIF search isn’t available right now. If you have a GIPHY API key of your own, paste it here. You can create a free one at <a href="https://developers.giphy.com/dashboard/" target="_blank" rel="noopener">developers.giphy.com</a>.</div>
           <div class="rowbtns" style="margin-top:10px"><input class="tf" id="gifKey" placeholder="GIPHY API key" autocomplete="off"><button class="btn" id="gifKeySave">Save</button></div>
         </div>
         <div class="plabel">My GIFs <button class="link" id="addGif">Add GIF</button></div>
@@ -576,7 +626,7 @@ button.item:hover,label.item:hover{background:var(--fill)}
     <div class="box">
       <button class="plus press" id="attach" title="Send photos, videos or files" aria-label="Attach" aria-expanded="false"></button>
       <textarea id="input" rows="1" placeholder="Message" aria-label="Message"></textarea>
-      <button class="inl press" id="pickerBtn" title="Stickers and GIFs" aria-label="Stickers and GIFs" aria-expanded="false"></button>
+      <button class="inl press" id="pickerBtn" title="Emoji, stickers and GIFs" aria-label="Emoji, stickers and GIFs" aria-expanded="false"></button>
       <button class="send" id="send" aria-label="Send" disabled></button>
     </div>
     <input type="file" id="file" multiple hidden>
@@ -726,11 +776,25 @@ const S = { me:null, peers:{}, msgs:[], cur:'all', unread:{}, stickers:[], stick
 const IMG=['jpg','jpeg','png','gif','webp','bmp','avif','jfif'], VID=['mp4','webm','mov','m4v','ogv'];
 let audioCtx, stick=true, ctx={};
 
+/* Emoji look alike on every computer. A Mac draws Apple's own; everywhere else the
+   window uses the set built into Wild Link, which only ever answers for emoji. */
+const APPLE=/Mac|iPhone|iPad/.test(navigator.platform||'')||/Mac OS X/.test(navigator.userAgent);
+if (!APPLE){ const st=document.createElement('style');
+  st.textContent='@font-face{font-family:"WL Emoji";src:url("/emoji.ttf") format("truetype");font-display:block;'
+    +'unicode-range:U+200D,U+FE0F,U+2139,U+2194-21AA,U+231A-23FF,U+24C2,U+25AA-25FE,U+2600-27BF,U+2934-2935,U+2B05-2B55,U+3030,U+303D,U+3297,U+3299,U+1F000-1FAFF,U+E0020-E007F}';
+  document.head.append(st); }
+const QUICK=['👍','❤️','😂','😮','😢','🙏'];
+const graphemes=window.Intl?.Segmenter ? new Intl.Segmenter(undefined,{granularity:'grapheme'}) : null;
+let EMOJI_ONLY=null; try { EMOJI_ONLY=new RegExp('^(?:\\p{Extended_Pictographic}|\\p{Regional_Indicator}|\\p{Emoji_Modifier}|[\\u200d\\ufe0f\\u{e0020}-\\u{e007f}]|\\s)+$','u'); } catch {}
+// how many emoji a message is, when it is nothing but one to three of them
+function jumbo(t){ t=(t||'').trim(); if (!graphemes || !EMOJI_ONLY || !t || t.length>48 || !EMOJI_ONLY.test(t)) return 0;
+  const n=[...graphemes.segment(t.replace(/\s+/g,''))].length; return n<=3?n:0; }
+
 /* What this version brought. Shown once after Wild Link updates itself. */
 const NEWS = { lead:'Wild Link updated itself. Here’s what changed.', items:[
-  {icon:'bolt', t:'Updates find you', d:'New versions now arrive by themselves on every computer with Wild Link, in the office or not. If one can’t install itself, the window tells you and updates in one click.'},
-  {icon:'send', t:'Message people who are offline', d:'Send messages and files to someone whose Wild Link is closed. They arrive by themselves as soon as that person is back, in the order you sent them.'},
-  {icon:'folder', t:'Find a photo or video on your computer', d:'Point at a picture or video and choose Show in folder to see where it was saved.'},
+  {icon:'react', t:'React to messages', d:'Point at a message and pick an emoji, or right-click it. Everyone in the chat sees it under the message. Tap the same one again to take it back.'},
+  {icon:'smile', t:'A proper emoji picker', d:'Every emoji, with search, sits beside stickers and GIFs. On Windows they now have the same glossy look as on a phone, and a message of only emoji is shown large.'},
+  {icon:'image', t:'GIF search for everyone', d:'Trending GIFs and GIF search now work on every computer. Nobody has to set anything up.'},
 ]};
 
 /* ---------- icons: one stroke weight throughout ---------- */
@@ -738,6 +802,7 @@ const P = {
   gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.65 8.6a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.56 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/>',
   search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   plus:'<path d="M12 5v14M5 12h14"/>', send:'<path d="M12 19V5"/><path d="m5.5 11.5 6.5-6.5 6.5 6.5"/>',
+  react:'<path d="M20.6 12.6A8.6 8.6 0 1 1 11.4 3.4"/><path d="M8.5 14.5s1.3 1.8 3.5 1.8 3.5-1.8 3.5-1.8"/><circle cx="9" cy="10" r=".9" fill="currentColor"/><circle cx="15" cy="10" r=".9" fill="currentColor"/><path d="M18.5 2.5v6M15.5 5.5h6"/>',
   smile:'<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5s1.3 1.8 3.5 1.8 3.5-1.8 3.5-1.8"/><circle cx="9" cy="10" r=".9" fill="currentColor"/><circle cx="15" cy="10" r=".9" fill="currentColor"/>',
   image:'<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1.8"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
   file:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
@@ -967,15 +1032,44 @@ function appendMsg(m, animate){
   const line=document.createElement('div'); line.className='line'+(animate?' fresh':''); line.dataset.id=m.id;
   line.append(bubble(m, mine));
   if (!m.deleted){
+    const rb=document.createElement('button'); rb.className='more'; rb.title='React'; rb.setAttribute('aria-label','React'); rb.innerHTML=icon('react',17);
+    rb.onclick=e=>{ e.stopPropagation(); showMenu([{react:m}], rb); };
     const more=document.createElement('button'); more.className='more'; more.setAttribute('aria-label','Message options'); more.innerHTML=icon('dots',16);
     more.onclick=e=>{ e.stopPropagation(); messageMenu(m, mine, more); };
-    line.append(more);
+    line.append(rb, more);
     line.oncontextmenu=e=>{ if (e.target.closest('a')||getSelection()?.toString()) return; e.preventDefault(); messageMenu(m, mine, more, e); };
   }
   ctx.body.append(line); ctx.from=m.from; ctx.ts=m.ts;
+  if (!m.deleted && m.reacts?.length) paintReacts(m, false, line);
   if (mine && !m.deleted && (m.pending || m.failed)) ctx.body.append(statusEl(m));
   if (stick) toBottom();
 }
+/* ---------- reactions ---------- */
+// who put which emoji on a message, in the order the emoji first appeared
+function reactsOf(m){
+  const by=new Map();
+  (m.reacts||[]).filter(r=>r.e).sort((a,b)=>(a.ts||0)-(b.ts||0)).forEach(r=>{
+    let g=by.get(r.e); if (!g) by.set(r.e, g={e:r.e, who:[], me:false});
+    if (r.by===S.me?.id){ g.me=true; g.who.unshift('You'); } else g.who.push(S.peers[r.by]?.name||r.name||'Someone'); });
+  return [...by.values()];
+}
+const myReact=m=>(m.reacts||[]).find(r=>r.e && r.by===S.me?.id)?.e||'';
+function paintReacts(m, animate, line){
+  line=line||document.querySelector(`.line[data-id="${CSS.escape(m.id)}"]`); if (!line) return;
+  let box=line.nextElementSibling; if (!box?.classList.contains('rx')) box=null;
+  const groups=reactsOf(m);
+  if (!groups.length){ box?.remove(); return; }
+  if (!box){ box=document.createElement('span'); box.className='rx'; line.after(box); }
+  const had=new Set([...box.children].map(b=>b.dataset.e));
+  box.replaceChildren(...groups.map(g=>{
+    const b=document.createElement('button'); b.dataset.e=g.e; b.className=(g.me?'own':'')+(animate&&!had.has(g.e)?' in':'');
+    b.title=g.who.join(', '); b.setAttribute('aria-label', `${g.e} from ${g.who.join(', ')}. ${g.me?'Take yours back':'Add yours'}`); b.setAttribute('aria-pressed', g.me);
+    const e=document.createElement('span'); e.textContent=g.e; b.append(e);
+    if (g.who.length>1){ const c=document.createElement('b'); c.textContent=g.who.length; b.append(c); }
+    b.onclick=()=>react(m.id, g.e); return b; }));
+  if (stick) toBottom();
+}
+async function react(id, emoji){ try { await api('/api/react',{id,emoji}); } catch(e){ toast(e.message); } }
 // the line under one of my messages that hasn't reached its person yet
 function statusEl(m){
   const s=document.createElement('small'); s.className='dstat'+(m.failed?' bad':''); s.dataset.st=m.id;
@@ -992,7 +1086,7 @@ function bubble(m, mine){
     i.onerror=()=>{ b.className='bub'; b.textContent=m.text||'Sticker'; };
     b.append(i); return b;
   }
-  if (!m.file){ b.innerHTML=linkify(m.text||''); return b; }
+  if (!m.file){ b.innerHTML=linkify(m.text||''); const n=jumbo(m.text); if (n){ b.classList.add('jumbo'); b.dataset.n=n; } return b; }
   const kind=kindOf(m.file);
   if (m.savedAs && kind!=='file'){
     b.classList.add('media');
@@ -1034,14 +1128,20 @@ let menuAnchor=null;
 function closeMenu(){ setOpen($('menu'),false); menuAnchor?.classList.remove('on'); menuAnchor=null; }
 function showMenu(items, anchor, at){
   closeMenu();
-  const menu=$('menu'); menu.innerHTML='';
+  const menu=$('menu'); menu.innerHTML=''; menu.classList.toggle('solo', items.length===1 && !!items[0].react);
   items.forEach(it=>{ if(it==='-'){ menu.append(document.createElement('hr')); return; }
+    if (it.react){ const m=it.react, mine=myReact(m), row=document.createElement('div'); row.className='rrow'; row.setAttribute('role','group'); row.setAttribute('aria-label','React');
+      QUICK.forEach(e=>{ const b=document.createElement('button'); b.className='rq'+(mine===e?' on':''); b.textContent=e; b.setAttribute('role','menuitem'); b.setAttribute('aria-label','React '+e);
+        b.onclick=()=>{ closeMenu(); react(m.id, e); }; row.append(b); });
+      const more=document.createElement('button'); more.className='rq add'; more.innerHTML=icon('plus',16,2.2); more.title='More emoji'; more.setAttribute('role','menuitem'); more.setAttribute('aria-label','More emoji');
+      more.onclick=e=>{ e.stopPropagation(); closeMenu(); openPicker('emoji', m); }; row.append(more); menu.append(row); return; }
     const b=document.createElement('button'); b.className='mi'+(it.danger?' danger':''); b.setAttribute('role','menuitem'); b.innerHTML=icon(it.icon||'dots',16)+'<span></span>';
     b.querySelector('span').textContent=it.label; b.onclick=()=>{ closeMenu(); it.fn(); }; menu.append(b); });
   const mh=menu.offsetHeight, mw=menu.offsetWidth;
   let x, y;
   if (at){ x=at.clientX; y=at.clientY; }
-  else { const r=anchor.getBoundingClientRect(); x=r.right-mw; y=r.bottom+6; if (y+mh>innerHeight-8) y=r.top-mh-6; }
+  else { const r=anchor.getBoundingClientRect(); x=r.right-mw; y=r.bottom+6; if (y+mh>innerHeight-8) y=r.top-mh-6;
+    if (menu.classList.contains('solo')){ x=r.left+r.width/2-mw/2; y=r.top-mh-8; if (y<70) y=r.bottom+8; } }   // the reaction bar sits over its message, clear of the ones below
   const left=Math.max(8, Math.min(innerWidth-mw-8, x)), top=Math.max(8, Math.min(innerHeight-mh-8, y));
   menu.style.left=left+'px'; menu.style.top=top+'px';
   const ox=at?at.clientX:anchor.getBoundingClientRect().right-13, oy=at?at.clientY:(top<anchor.getBoundingClientRect().top?mh+top:top);
@@ -1050,7 +1150,7 @@ function showMenu(items, anchor, at){
   setOpen(menu,true);
 }
 function messageMenu(m, mine, anchor, at){
-  const items=[];
+  const items=[{react:m}, '-'];
   if (m.text && !m.file && !m.sticker) items.push({label:'Copy', icon:'copy', fn:()=>copyText(m.text,'Copied')});
   if (m.savedAs){
     items.push({label:'Open', icon:'eye', fn:()=>openFile(m.savedAs)}, {label:'Show in folder', icon:'folder', fn:()=>revealFile(m.savedAs)});
@@ -1058,7 +1158,7 @@ function messageMenu(m, mine, anchor, at){
     if (kindOf(m.file)==='image' || m.sticker==='custom')
       items.push({label:gif?'Save to My GIFs':'Save as sticker', icon:'sticker', fn:()=>saveTo(gif?'gifs':'stickers', m.savedAs, gif?'Added to My GIFs':'Added to My stickers')});
   }
-  if (items.length) items.push('-');
+  if (items.length>2) items.push('-');
   items.push({label:'Delete for me', icon:'trash', danger:true, fn:()=>del(m.id,'me')});
   if (mine) items.push({label:m.pending?'Don’t send':'Delete for everyone', icon:'trash', danger:true, fn:()=>del(m.id,'all')});
   showMenu(items, anchor, at);
@@ -1163,7 +1263,7 @@ function connect(){
       if (i>=0){
         const c=convOf(S.msgs[i]);
         if (ev.scope==='me') S.msgs.splice(i,1);
-        else { const m=S.msgs[i]; m.deleted=true; m.text=''; m.file=''; m.savedAs=''; m.sticker=''; }
+        else { const m=S.msgs[i]; m.deleted=true; m.text=''; m.file=''; m.savedAs=''; m.sticker=''; m.reacts=[]; }
         if (c===S.cur){ const b=$('msgs'), top=b.scrollTop, was=stick; renderMsgs(); if (!was){ b.scrollTop=top; onScroll(); } }
         renderList();
       }
@@ -1176,6 +1276,9 @@ function connect(){
         else if (s) s.remove();
         else if (m.failed && convOf(m)===S.cur){ const b=$('msgs'), top=b.scrollTop, was=stick; renderMsgs(); if (!was){ b.scrollTop=top; onScroll(); } }
       }
+    } else if (ev.type==='react'){
+      const m=S.msgs.find(x=>x.id===ev.ref);
+      if (m){ m.reacts=ev.reacts||[]; if (convOf(m)===S.cur) paintReacts(m, true); }
     } else if (ev.type==='transfer'){ showTransfer(ev); }
     else if (ev.type==='toast'){ toast(ev.text); }
     else if (ev.type==='update'){ S.avail=ev.version?ev:null; renderAvail(); if (sheetShown('settings')) loadUpdates(); }
@@ -1306,40 +1409,92 @@ async function addToCollection(kind, files){
   loadMine(kind);
 }
 let gifTimer, gifSeq=0;
-const giphyKey=()=>S.me?.giphyKey||'';
 function gifMessage(t){ const m=$('gifMsg'); m.hidden=!t; m.textContent=t||''; }
+// GIF search needs no key: the app asks Wild Link's own page, which keeps one for everybody.
 async function searchGifs(){
-  const key=giphyKey(), q=$('gifQ').value.trim();
-  $('gifSetup').hidden=!!key; $('giphyBlock').hidden=!key; $('gifQ').hidden=!key;
-  if (!key) return;
-  const seq=++gifSeq;
+  const q=$('gifQ').value.trim(), seq=++gifSeq;
   $('gifResultsLabel').textContent=q?'Results':'Trending';
-  const url = q ? `https://api.giphy.com/v1/gifs/search?api_key=${encodeURIComponent(key)}&q=${encodeURIComponent(q)}&limit=30&rating=pg-13`
-                : `https://api.giphy.com/v1/gifs/trending?api_key=${encodeURIComponent(key)}&limit=30&rating=pg-13`;
-  gifMessage('Loading…');
-  try {
-    const r=await fetch(url);
-    if (seq!==gifSeq) return;
-    if (r.status===401||r.status===403){ gifMessage(''); $('gifSetupMsg').textContent='That GIPHY key didn’t work. Check it and paste it again.'; $('gifSetup').hidden=false; return; }
-    if (!r.ok) throw new Error();
-    const data=(await r.json()).data||[]; if (seq!==gifSeq) return;
-    const g=$('gifResults'); g.innerHTML=''; gifMessage(data.length?'':'No GIFs found. Try another word.');
-    data.forEach(d=>{ const prev=d.images?.fixed_width_small?.url||d.images?.fixed_width?.url; const full=d.images?.downsized?.url||d.images?.original?.url; if(!prev||!full) return;
-      g.append(cell(prev, d.title||'GIF', ()=>pickGiphy(full, d.title))); });
-  } catch { if (seq===gifSeq) gifMessage('Can’t reach GIPHY. GIF search needs internet on this computer; My GIFs still work offline.'); }
+  if (!$('gifResults').childElementCount) gifMessage('Loading…');
+  let r; try { r=await getJSON('/api/gifs?q='+encodeURIComponent(q)); } catch { r={state:'offline'}; }
+  if (seq!==gifSeq) return;
+  const setup=r.state==='setup'||r.state==='badkey';
+  $('gifSetup').hidden=!setup; $('giphyBlock').hidden=setup; $('gifQ').hidden=setup;
+  if (setup){ if (r.state==='badkey') $('gifSetupMsg').textContent='That GIPHY key didn’t work. Check it and paste it again.'; return; }
+  const g=$('gifResults');
+  if (r.state){ g.innerHTML=''; gifMessage(r.state==='busy' ? 'GIF search is busy right now. Try again in a few minutes; My GIFs still work.'
+    : 'Can’t reach GIF search. It needs internet on this computer; My GIFs still work offline.'); return; }
+  g.innerHTML=''; gifMessage(r.items.length?'':'No GIFs found. Try another word.');
+  r.items.forEach(d=>g.append(cell(d.preview, d.title||'GIF', ()=>pickGiphy(d.full, d.title))));
 }
 async function pickGiphy(url, title){
   closePicker(); toast('Sending GIF…');
   try { await api('/api/sendurl',{to:S.cur,url,title:(title||'GIF').replace(/\s+GIF\b.*$/i,'')}); stick=true; } catch(e){ toast(e.message); }
 }
-function showTab(t){
-  $('tabStickers').setAttribute('aria-selected', t==='stickers'); $('tabGifs').setAttribute('aria-selected', t==='gifs');
-  $('paneStickers').hidden=t!=='stickers'; $('paneGifs').hidden=t!=='gifs';
-  if (t==='gifs'){ loadMine('gifs'); searchGifs(); } else loadMine('stickers');
+/* ---------- emoji ---------- */
+let EMOJI=null, emojiLoading=null, emojiPainted=false, reactFor=null;
+const CAT_ICONS=['😀','🐻','🍔','⚽','🚗','💡','🔣','🏁'];
+// On a Mac an emoji newer than its system has no picture; those are left out of the picker.
+function dropUndrawable(){
+  try {
+    const c=document.createElement('canvas'); c.width=c.height=28; const x=c.getContext('2d',{willReadFrequently:true});
+    x.font='20px sans-serif'; x.textBaseline='top'; const one=x.measureText('😀').width;
+    const drawn=e=>{ if (x.measureText(e).width>one*1.5) return false;   // a joined emoji drawn as its separate parts
+      x.clearRect(0,0,28,28); x.fillText(e,2,3); const d=x.getImageData(0,0,28,28).data;
+      for (let i=0;i<d.length;i+=4) if (d[i+3]>40 && Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2])>24) return true;   // colour: a real picture, not a placeholder box
+      return false; };
+    if (!drawn('😀')) return;   // can't judge here: keep everything
+    EMOJI.forEach(t=>{ t.e=t.e.filter(e=>e.length<3 || drawn(e[0])); });
+  } catch {}
 }
-function openPicker(){ closeAttach(); setOpen($('picker'),true); $('pickerBtn').classList.add('on'); $('pickerBtn').setAttribute('aria-expanded','true');
-  if (!S.stickers.length) loadBuiltin(); showTab($('tabGifs').getAttribute('aria-selected')==='true'?'gifs':'stickers'); }
-function closePicker(){ setOpen($('picker'),false); $('pickerBtn').classList.remove('on'); $('pickerBtn').setAttribute('aria-expanded','false'); }
+function loadEmoji(){
+  return emojiLoading ||= getJSON('/emoji.json').then(d=>{ EMOJI=d; if (APPLE) dropUndrawable(); }).catch(()=>{ emojiLoading=null; });
+}
+function emojiGrid(list){ const g=document.createElement('div'); g.className='egrid';
+  list.forEach(e=>{ const b=document.createElement('button'); b.className='em'; b.textContent=e[0]; b.title=e[1]; b.setAttribute('aria-label',e[1]); b.dataset.e=e[0]; g.append(b); });
+  return g; }
+function emojiSection(box, name, list){ if (!list.length) return; const l=document.createElement('div'); l.className='plabel'; l.textContent=name; box.append(l, emojiGrid(list)); }
+function recentEmoji(){ try { const r=JSON.parse(store.get('wl-emoji','[]')); return Array.isArray(r)?r.filter(e=>typeof e==='string').slice(0,24):[]; } catch { return []; } }
+function paintRecent(){ const box=$('emojiRecent'); box.innerHTML=''; if (!EMOJI) return;
+  const names=new Map(); EMOJI.forEach(t=>t.e.forEach(e=>names.set(e[0],e[1])));
+  emojiSection(box, 'Recent', recentEmoji().filter(e=>names.has(e)).map(e=>[e,names.get(e)])); }
+async function showEmoji(){
+  if (!EMOJI){ $('emojiAll').innerHTML='<div class="pnote">Loading…</div>'; await loadEmoji(); }
+  if (!EMOJI){ $('emojiAll').innerHTML='<div class="pnote">Couldn’t load the emoji. Close this and open it again.</div>'; return; }
+  if (!emojiPainted){
+    emojiPainted=true; const all=$('emojiAll'), cats=$('emojiCats'); all.innerHTML=''; cats.innerHTML='';
+    EMOJI.forEach((t,i)=>{ emojiSection(all, t.n, t.e);
+      const b=document.createElement('button'); b.textContent=CAT_ICONS[i]||t.e[0]?.[0]||''; b.title=t.n; b.setAttribute('aria-label',t.n);
+      b.onclick=()=>{ $('emojiQ').value=''; searchEmoji(); all.querySelectorAll('.plabel')[i]?.scrollIntoView({block:'start'}); }; cats.append(b); });
+  }
+  paintRecent(); searchEmoji();
+}
+function searchEmoji(){
+  const q=$('emojiQ').value.trim().toLowerCase(), hits=$('emojiHits');
+  hits.hidden=!q; $('emojiRecent').hidden=$('emojiAll').hidden=!!q; hits.innerHTML='';
+  if (!q || !EMOJI) return;
+  const words=q.split(/\s+/), found=[];
+  EMOJI.forEach(t=>t.e.forEach(e=>{ if (found.length<160 && words.every(w=>e[1].includes(w))) found.push(e); }));
+  if (found.length) emojiSection(hits, 'Results', found);
+  else hits.innerHTML='<div class="pnote" style="padding-top:12px">No emoji found. Try another word.</div>';
+}
+function pickEmoji(e){
+  store.set('wl-emoji', JSON.stringify([e, ...recentEmoji().filter(x=>x!==e)].slice(0,24)));
+  if (reactFor){ const m=reactFor; closePicker(); react(m.id, e); return; }
+  const i=$('input'), a=i.selectionStart??i.value.length, b=i.selectionEnd??a;
+  i.setRangeText(e, a, b, 'end'); i.dispatchEvent(new Event('input',{bubbles:true}));
+}
+let pickerTab='emoji';
+function showTab(t){
+  [['emoji','Emoji'],['stickers','Stickers'],['gifs','Gifs']].forEach(([k,id])=>{ $('tab'+id).setAttribute('aria-selected', k===t); $('pane'+id).hidden=k!==t; });
+  if (!reactFor) pickerTab=t;
+  if (t==='gifs'){ loadMine('gifs'); searchGifs(); } else if (t==='stickers') loadMine('stickers'); else showEmoji();
+}
+// m: the message to react to, when the picker is opened from a message instead of the composer
+function openPicker(tab, m){ closeAttach(); reactFor=m||null; $('picker').classList.toggle('reacting', !!reactFor);
+  setOpen($('picker'),true); $('pickerBtn').classList.toggle('on', !reactFor); $('pickerBtn').setAttribute('aria-expanded','true');
+  if (!S.stickers.length) loadBuiltin(); showTab(tab||pickerTab);
+  if (reactFor){ $('emojiQ').value=''; searchEmoji(); $('emojiScroll').scrollTop=0; $('emojiQ').focus({preventScroll:true}); } }
+function closePicker(){ setOpen($('picker'),false); reactFor=null; $('pickerBtn').classList.remove('on'); $('pickerBtn').setAttribute('aria-expanded','false'); }
 
 /* ---------- profile ---------- */
 let pPhoto=null, pURL=''; // pPhoto: a Blob for a new photo, or 'clear'
@@ -1631,10 +1786,14 @@ $('pickMedia').onclick=()=>pick(true); $('pickFiles').onclick=()=>pick(false);
 $('file').onchange=$('media').onchange=e=>{ sendFiles([...e.target.files]); e.target.value=''; };
 $('pickerBtn').onclick=e=>{ e.stopPropagation(); closeMenu(); isOpen($('picker'))?closePicker():openPicker(); };
 $('pClose').onclick=closePicker;
-$('tabStickers').onclick=()=>showTab('stickers'); $('tabGifs').onclick=()=>showTab('gifs');
+$('tabEmoji').onclick=()=>showTab('emoji'); $('tabStickers').onclick=()=>showTab('stickers'); $('tabGifs').onclick=()=>showTab('gifs');
+$('emojiQ').addEventListener('input', searchEmoji);
+$('paneEmoji').addEventListener('click',e=>{ const b=e.target.closest('.em'); if (b) pickEmoji(b.dataset.e); });
+// choosing an emoji with the mouse leaves the typing cursor where it was in the message
+$('paneEmoji').addEventListener('mousedown',e=>{ if (e.target.closest('.em')) e.preventDefault(); });
 $('gifQ').addEventListener('input',()=>{ clearTimeout(gifTimer); gifTimer=setTimeout(searchGifs,300); });
 $('gifKeySave').onclick=async()=>{ const k=$('gifKey').value.trim(); if(!k) return;
-  try { await api('/api/settings',{giphyKey:k}); S.me.giphyKey=k; $('gifKey').value=''; searchGifs(); } catch(e){ toast(e.message); } };
+  try { await api('/api/settings',{giphyKey:k}); $('gifKey').value=''; searchGifs(); } catch(e){ toast(e.message); } };
 $('gifKey').onkeydown=e=>{ if(e.key==='Enter') $('gifKeySave').click(); };
 $('addSticker').onclick=()=>$('stickerFile').click(); $('addGif').onclick=()=>$('gifFile').click();
 $('stickerFile').onchange=e=>{ addToCollection('stickers',[...e.target.files]); e.target.value=''; };

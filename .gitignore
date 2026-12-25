@@ -8,3 +8,6 @@
 /wildlink-*
 # never commit the admin signing key
 *.key
+# never commit keys for the landing page
+.dev.vars*
+.wrangler/

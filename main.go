@@ -34,13 +34,14 @@ import (
 	"unicode/utf8"
 )
 
-//go:embed ui.html install.html icon_192.png w_240.png wildlink.ico stickers
+//go:embed ui.html install.html icon_192.png w_240.png wildlink.ico stickers emoji/list.json
 var uiFS embed.FS
 
 // appVersion can be set at build time with -ldflags "-X main.appVersion=3.0.1".
-var appVersion = "4.1.3"
+var appVersion = "4.1.4"
 
-// defaultGiphyKey can be baked in at build time:
+// defaultGiphyKey can be baked in at build time, for a build that can't use the
+// landing page's GIF search (see gifs.go):
 //
 //	go build -ldflags "-X main.defaultGiphyKey=YOUR_KEY"
 var defaultGiphyKey = ""
@@ -93,21 +94,22 @@ type Peer struct {
 }
 
 type Message struct {
-	ID       string `json:"id"`
-	From     string `json:"from"`
-	FromName string `json:"fromName"`
-	To       string `json:"to"` // "all" or a peer ID
-	Text     string `json:"text,omitempty"`
-	File     string `json:"file,omitempty"`    // original file name
-	Sticker  string `json:"sticker,omitempty"` // built-in sticker ID, or "custom" for a sticker image
-	Kind     string `json:"kind,omitempty"`    // "" for a normal message, "delete" for a deletion notice
-	Ref      string `json:"ref,omitempty"`     // the message a deletion refers to
-	Deleted  bool   `json:"deleted,omitempty"` // shown as "This message was deleted"
-	FileSize int64  `json:"fileSize,omitempty"`
-	SavedAs  string `json:"savedAs,omitempty"` // where the file is on this computer (see resolveLocal)
-	Pending  bool   `json:"pending,omitempty"` // ours, waiting for its person to come online (only ever set for the window)
-	Failed   bool   `json:"failed,omitempty"`  // ours, and it could never be delivered
-	TS       int64  `json:"ts"`
+	ID       string     `json:"id"`
+	From     string     `json:"from"`
+	FromName string     `json:"fromName"`
+	To       string     `json:"to"` // "all" or a peer ID
+	Text     string     `json:"text,omitempty"`
+	File     string     `json:"file,omitempty"`    // original file name
+	Sticker  string     `json:"sticker,omitempty"` // built-in sticker ID, or "custom" for a sticker image
+	Kind     string     `json:"kind,omitempty"`    // "" for a normal message, "delete" for a deletion notice, "react" for a reaction
+	Ref      string     `json:"ref,omitempty"`     // the message a deletion or reaction refers to
+	Deleted  bool       `json:"deleted,omitempty"` // shown as "This message was deleted"
+	Reacts   []Reaction `json:"reacts,omitempty"`  // people's emoji on this message (react.go); never taken from another computer's copy
+	FileSize int64      `json:"fileSize,omitempty"`
+	SavedAs  string     `json:"savedAs,omitempty"` // where the file is on this computer (see resolveLocal)
+	Pending  bool       `json:"pending,omitempty"` // ours, waiting for its person to come online (only ever set for the window)
+	Failed   bool       `json:"failed,omitempty"`  // ours, and it could never be delivered
+	TS       int64      `json:"ts"`
 }
 
 type announcement struct {
@@ -144,6 +146,7 @@ type App struct {
 	outNext    map[string]time.Time          // when to try this person again after a failure
 	outFail    map[string]int                // failed tries in a row
 	outGen     map[string]int                // goes up each time this person comes online
+	orphans    map[string][]Message          // reactions that arrived before their message did (react.go)
 	admin      *Admin                        // set when this computer holds the admin key
 	agent      *Agent                        // the in-app update agent (Mac)
 	avail      *availUpdate                  // a newer version this copy couldn't install by itself (webupdate.go)
@@ -304,6 +307,7 @@ func (a *App) routes() *http.ServeMux {
 	mux.HandleFunc("/api/send", localOnly(a.handleSend))
 	mux.HandleFunc("/api/sendsticker", localOnly(a.handleSendSticker))
 	mux.HandleFunc("/api/sendurl", localOnly(a.handleSendURL))
+	mux.HandleFunc("/api/gifs", localOnly(a.handleGifs))
 	mux.HandleFunc("/api/sendfile", localOnly(a.handleSendFile))
 	mux.HandleFunc("/api/sendpaths", localOnly(a.handleSendPaths))
 	mux.HandleFunc("/api/pickfiles", localOnly(a.handlePickFiles))
@@ -318,6 +322,9 @@ func (a *App) routes() *http.ServeMux {
 	mux.HandleFunc("/api/profile", localOnly(a.handleProfile))
 	mux.HandleFunc("/api/avatar", localOnly(a.handleAvatarSet))
 	mux.HandleFunc("/api/delete", localOnly(a.handleDelete))
+	mux.HandleFunc("/api/react", localOnly(a.handleReact))
+	mux.HandleFunc("/emoji.json", localOnly(handleEmojiList))
+	mux.HandleFunc("/emoji.ttf", localOnly(handleEmojiFont))
 	mux.HandleFunc("/api/focus", localOnly(a.handleFocus))
 	mux.HandleFunc("/api/check", localOnly(a.handleCheck))
 	mux.HandleFunc("/api/addpeer", localOnly(a.handleAddPeer))
@@ -458,6 +465,7 @@ func (a *App) store(m Message) bool {
 	a.mu.Unlock()
 	a.appendHistory(m)
 	a.publish(map[string]any{"type": "msg", "msg": shown})
+	a.adoptOrphans(m)
 
 	if m.From != a.cfg.ID && !a.chatFocused() {
 		go notifyOS(notificationFor(m))
@@ -669,7 +677,7 @@ func (a *App) meEvent() map[string]any {
 	ev := map[string]any{
 		"type": "me", "id": a.cfg.ID, "name": a.cfg.Name, "status": a.cfg.Status, "av": a.cfg.AvatarHash,
 		"ips": localIPs(), "os": runtime.GOOS, "startup": startup, "downloads": a.dlDir, "version": appVersion,
-		"giphyKey": a.giphyKeyLocked(), "tray": hasTray, "installed": isInstalled(), "admin": a.admin != nil,
+		"tray": hasTray, "installed": isInstalled(), "admin": a.admin != nil,
 		"canPick": nativePickerAvailable, "whatsNew": a.cfg.WhatsNew,
 	}
 	return ev
@@ -963,9 +971,19 @@ func (a *App) loadHistory() {
 					a.history = append(a.history[:i], a.history[i+1:]...)
 				} else {
 					h := &a.history[i]
-					h.Deleted, h.Text, h.File, h.SavedAs, h.Sticker, h.FileSize = true, "", "", "", "", 0
+					h.Deleted, h.Text, h.File, h.SavedAs, h.Sticker, h.FileSize, h.Reacts = true, "", "", "", "", 0, nil
 				}
 				break
+			}
+			continue
+		}
+		if m.Kind == "react" {
+			a.seen[m.ID] = true
+			for i := range a.history {
+				if a.history[i].ID == m.Ref && !a.history[i].Deleted {
+					setReaction(&a.history[i], m)
+					break
+				}
 			}
 			continue
 		}
@@ -978,9 +996,9 @@ func (a *App) loadHistory() {
 			}
 			continue
 		}
-		if !a.seen[m.ID] {
+		if !a.seen[m.ID] && m.Kind == "" {
 			a.seen[m.ID] = true
-			m.Pending = false
+			m.Pending, m.Reacts = false, nil
 			a.history = append(a.history, m)
 		}
 	}
@@ -1110,6 +1128,9 @@ func stampAssets(page []byte) []byte {
 			assetStamps = append(assetStamps,
 				[]byte(`"`+link+`"`), []byte(`"`+link+`?v=`+hex.EncodeToString(sum[:4])+`"`))
 		}
+		if tag := emojiFontTag(); tag != "" {
+			assetStamps = append(assetStamps, []byte(`"/emoji.ttf"`), []byte(`"/emoji.ttf?v=`+tag+`"`))
+		}
 	})
 	for i := 0; i < len(assetStamps); i += 2 {
 		page = bytes.ReplaceAll(page, assetStamps[i], assetStamps[i+1])
@@ -1205,8 +1226,7 @@ func postJSON(p Peer, body []byte) error {
 func (a *App) handleSendURL(w http.ResponseWriter, r *http.Request) {
 	var req struct{ To, URL, Title string }
 	json.NewDecoder(r.Body).Decode(&req)
-	u, err := url.Parse(req.URL)
-	if err != nil || u.Scheme != "https" || !(u.Hostname() == "giphy.com" || strings.HasSuffix(u.Hostname(), ".giphy.com")) {
+	if !giphyLink(req.URL) {
 		http.Error(w, "only GIPHY links are supported", 400)
 		return
 	}
@@ -1420,7 +1440,7 @@ func (a *App) handlePeerMsg(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad message", 400)
 		return
 	}
-	m.SavedAs, m.Pending, m.Failed = "", false, false
+	m.SavedAs, m.Pending, m.Failed, m.Reacts = "", false, false, nil
 	a.noteSender(r, m)
 	if m.Kind == "delete" {
 		a.mu.Lock()
@@ -1437,6 +1457,9 @@ func (a *App) handlePeerMsg(w http.ResponseWriter, r *http.Request) {
 		}
 		w.WriteHeader(204)
 		return
+	}
+	if m.Kind == "react" {
+		a.receiveReact(m)
 	}
 	if m.Kind == "" {
 		a.store(m)
@@ -1513,7 +1536,7 @@ func (a *App) applyDelete(notice Message) {
 		if forMe {
 			a.history = append(a.history[:i], a.history[i+1:]...)
 		} else {
-			m.Deleted, m.Text, m.File, m.SavedAs, m.Sticker, m.FileSize = true, "", "", "", "", 0
+			m.Deleted, m.Text, m.File, m.SavedAs, m.Sticker, m.FileSize, m.Reacts = true, "", "", "", "", 0, nil
 		}
 		break
 	}
