@@ -69,8 +69,9 @@ async function gifs(kind, q, request, url, env, ctx) {
   const items = [];
   for (const d of Array.isArray(data) ? data : []) {
     const im = (d && d.images) || {};
-    const preview = (im.fixed_width_small || im.fixed_width || {}).url;
-    const full = (im.downsized || im.original || {}).url;
+    const pick = (...names) => names.map((n) => (im[n] || {}).url).find(Boolean); // GIPHY leaves some sizes empty
+    const preview = pick("fixed_width_small", "fixed_width");
+    const full = pick("downsized", "downsized_medium", "original");
     if (giphyLink(preview) && giphyLink(full)) items.push({ preview, full, title: String(d.title || "").slice(0, 120) });
   }
   const body = JSON.stringify({ items });

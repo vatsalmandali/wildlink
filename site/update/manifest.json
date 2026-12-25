@@ -1,23 +1,23 @@
 {
   "app": "WildLink",
-  "version": "4.1.3",
-  "notes": "Updates now reach every computer, and photos and videos have Show in folder",
-  "published": 1798187932,
+  "version": "4.1.4",
+  "notes": "React to messages, a full emoji picker, and GIF search for everyone",
+  "published": 1798195499,
   "files": {
     "mac": {
       "name": "WildLink-mac.zip",
-      "size": 6756671,
-      "sha256": "d7aa13404a27ce5b93ee5372b7787a5d63a691b40bc621414c5dad71baa47631"
+      "size": 6843236,
+      "sha256": "0ef9dbf4c2aa7fe0dd9720941d03c81b4a175ec31ccbfa9ffd45b4635fa9475c"
     },
     "setup": {
       "name": "WildLink-Setup.exe",
-      "size": 2780257,
-      "sha256": "21c74b27a868a07775c78ca2f0f0de673089330d74843c541c2f58e4bbb9e670"
+      "size": 38053468,
+      "sha256": "ae9391db5a8f6a9914718d2f3b732e6e07ded88d0b19aa56eaadb69984586091"
     },
     "windows": {
       "name": "WildLink.exe",
-      "size": 7878656,
-      "sha256": "9b61a09839bee2a30cf683fdd5bd59edab3590a2ee6f4b839b1a42705958b8f4"
+      "size": 43589120,
+      "sha256": "12259cdac7636ec275cf5547865f281b979f28f0a2e8c3eda94a776139efa4aa"
     }
   }
 }
