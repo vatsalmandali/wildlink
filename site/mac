@@ -1,0 +1,53 @@
+#!/bin/sh
+# Wild Link for Mac. Installs the newest version into Applications and opens it.
+#
+#   curl -fsSL https://link.wildchildstudios.com/mac | sh
+#
+# Everything is inside main, called on the last line, so a download that is cut
+# short does nothing at all.
+
+main() {
+  set -eu
+  URL="https://github.com/vatsalmandali/wildlink/releases/latest/download/WildLink-mac.zip"
+
+  if [ "$(uname -s)" != "Darwin" ]; then
+    echo "This installs Wild Link on a Mac. For Windows, see https://link.wildchildstudios.com/download"
+    exit 1
+  fi
+
+  TMP="$(mktemp -d)"
+  trap 'rm -rf "$TMP"' EXIT
+
+  echo "Downloading Wild Link..."
+  if ! curl -fL --progress-bar -o "$TMP/WildLink-mac.zip" "$URL"; then
+    echo "Couldn't download Wild Link. Check the internet connection and try again."
+    exit 1
+  fi
+
+  /usr/bin/ditto -x -k "$TMP/WildLink-mac.zip" "$TMP/app"
+  if [ ! -d "$TMP/app/WildLink.app" ] || ! /usr/bin/codesign --verify --deep --strict "$TMP/app/WildLink.app" 2>/dev/null; then
+    echo "The download is damaged. Please try again."
+    exit 1
+  fi
+
+  # Applications for everyone on this Mac; the person's own Applications if they can't write there.
+  DEST="/Applications"
+  if [ ! -w "$DEST" ] || { [ -e "$DEST/WildLink.app" ] && [ ! -w "$DEST/WildLink.app" ]; }; then
+    DEST="$HOME/Applications"
+    mkdir -p "$DEST"
+  fi
+
+  # A copy that is running would keep the old program going.
+  pkill -x WildLink 2>/dev/null || true
+  pkill -x wildlink 2>/dev/null || true
+  sleep 1
+
+  echo "Installing into $DEST..."
+  rm -rf "$DEST/WildLink.app"
+  /usr/bin/ditto "$TMP/app/WildLink.app" "$DEST/WildLink.app"
+
+  open "$DEST/WildLink.app"
+  echo "Wild Link is installed and open. Type your name in its window and you're in."
+}
+
+main

@@ -1,0 +1,64 @@
+# Runs the Mac one-line installer (site/mac) on real Macs, the way a person would,
+# and checks that Wild Link ends up installed, running and answering.
+name: Install test
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - site/mac
+      - .github/workflows/install-test.yml
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install with the one-liner
+        run: |
+          echo "::notice title=machine::$(sw_vers -productVersion) $(uname -m)"
+          cat site/mac | sh
+
+      - name: Check it is installed and answering
+        run: |
+          set -u
+          APP=/Applications/WildLink.app
+          [ -d "$APP" ] || APP="$HOME/Applications/WildLink.app"
+          [ -d "$APP" ] || { echo "::error title=install::no WildLink.app after the installer ran"; exit 1; }
+          echo "::notice title=installed::$APP version $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")"
+          Q=$(xattr -r "$APP" 2>/dev/null | grep -c com.apple.quarantine || true)
+          echo "::notice title=quarantine::files marked as downloaded from the internet: $Q"
+          codesign --verify --deep --strict "$APP" && echo "::notice title=signature::intact"
+          V=""
+          for i in $(seq 1 30); do
+            V=$(curl -s -m 2 http://127.0.0.1:47821/api/version || true)
+            [ -n "$V" ] && break
+            sleep 1
+          done
+          echo "::notice title=window app::$(pgrep -x WildLink >/dev/null && echo running || echo NOT running)"
+          echo "::notice title=service::$(pgrep -x wildlink >/dev/null && echo running || echo NOT running)"
+          if [ -z "$V" ]; then echo "::error title=answering::Wild Link did not answer within 30 seconds"; exit 1; fi
+          echo "::notice title=answering::$V"
+          [ "$Q" = "0" ] || { echo "::error title=quarantine::the installed app is marked as an internet download"; exit 1; }
+
+      - name: Install again over the running copy
+        run: |
+          set -u
+          cat site/mac | sh
+          V=""
+          for i in $(seq 1 30); do
+            V=$(curl -s -m 2 http://127.0.0.1:47821/api/version || true)
+            [ -n "$V" ] && break
+            sleep 1
+          done
+          if [ -z "$V" ]; then echo "::error title=reinstall::Wild Link did not answer after installing over a running copy"; exit 1; fi
+          echo "::notice title=reinstall::answering after reinstall: $V, copies running: $(pgrep -x wildlink | wc -l | tr -d ' ')"

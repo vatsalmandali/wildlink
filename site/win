@@ -1,0 +1,50 @@
+# Wild Link for Windows. Installs the newest version and opens it.
+#
+#   irm https://link.wildchildstudios.com/win | iex
+#
+# Runs inside a block so that stopping early never closes the person's window.
+
+& {
+  $ErrorActionPreference = 'Stop'
+  $ProgressPreference = 'SilentlyContinue'   # the progress bar makes downloads many times slower
+  $url = 'https://github.com/vatsalmandali/wildlink/releases/latest/download/WildLink-Setup.exe'
+
+  if (-not [Environment]::Is64BitOperatingSystem) {
+    Write-Host 'Wild Link needs 64-bit Windows 10 or 11.'
+    return
+  }
+
+  $setup = Join-Path ([IO.Path]::GetTempPath()) ('WildLink-Setup-' + [Guid]::NewGuid().ToString('N') + '.exe')
+  try {
+    Write-Host 'Downloading Wild Link...'
+    try {
+      [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+      Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $setup
+    } catch {
+      Write-Host "Couldn't download Wild Link. Check the internet connection and try again."
+      return
+    }
+
+    Write-Host 'Installing. Click Yes when Windows asks.'
+    try {
+      $p = Start-Process -FilePath $setup -ArgumentList '/S' -Verb RunAs -Wait -PassThru
+    } catch {
+      Write-Host 'Nothing was installed, because Windows was not allowed to install it. Run the line again and click Yes.'
+      return
+    }
+    if ($p.ExitCode -ne 0) {
+      Write-Host 'Wild Link could not be installed. Restart this computer and run the line again.'
+      return
+    }
+
+    $exe = Join-Path $env:ProgramFiles 'WildLink\WildLink.exe'
+    if (-not (Test-Path $exe)) {
+      Write-Host 'Wild Link could not be installed. Restart this computer and run the line again.'
+      return
+    }
+    Start-Process -FilePath $exe
+    Write-Host "Wild Link is installed and open. Type your name in its window and you're in."
+  } finally {
+    Remove-Item -LiteralPath $setup -Force -ErrorAction SilentlyContinue
+  }
+}
