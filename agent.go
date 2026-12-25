@@ -9,7 +9,8 @@ package main
 //
 //   - answers the admin's "what are you running?" question on TCP 47823,
 //   - takes a nudge from the admin ("I published something, come and look"),
-//   - checks the hosts it knows every 20 minutes anyway,
+//   - checks the hosts it knows every 20 minutes anyway, and the landing page
+//     every hour, so a computer outside the admin's network is kept current too,
 //   - downloads the new build, verifies the admin's signature and checksum,
 //   - installs it silently and restarts Wild Link.
 
@@ -45,6 +46,7 @@ type Agent struct {
 	target  string // version being installed
 	busy    bool
 	tried   map[string]time.Time
+	webNext time.Time       // when the landing page is looked at next
 	hostsFn func() []string // extra hosts, e.g. what the local app heard announced
 	app     *App            // set when the agent runs inside the app (Mac)
 }
@@ -117,11 +119,23 @@ func (ag *Agent) knownHosts() []string {
 	return out
 }
 
+// webEvery is how often the landing page is asked for a newer version.
+const webEvery = time.Hour
+
 func (ag *Agent) checkAll() {
 	for _, h := range ag.knownHosts() {
 		if ag.check(h, false) {
 			return
 		}
+	}
+	ag.mu.Lock()
+	due := !time.Now().Before(ag.webNext)
+	if due {
+		ag.webNext = time.Now().Add(webEvery)
+	}
+	ag.mu.Unlock()
+	if due {
+		ag.check(webSource, false)
 	}
 }
 
@@ -151,9 +165,15 @@ func (ag *Agent) check(host string, force bool) bool {
 	}
 	man, err := fetchManifest(host)
 	if err != nil {
+		if host == webSource { // no internet here, or nothing on the page yet: not a fault to report
+			log.Printf("update page: %v", err)
+			return false
+		}
 		return fail(err)
 	}
-	ag.rememberHost(host)
+	if host != webSource {
+		ag.rememberHost(host)
+	}
 	ag.mu.Lock()
 	ag.st.LastCheck, ag.st.LastError = time.Now().Unix(), ""
 	ag.saveLocked()
@@ -174,7 +194,7 @@ func (ag *Agent) check(host string, force bool) bool {
 	ag.notifyAppUpdating(man.Version)
 	log.Printf("downloading %s %s from %s", f.Name, man.Version, host)
 	staged := stagingPath(ag)
-	if err := downloadVerified(host, f, staged); err != nil {
+	if err := downloadVerified(host, man, f, staged); err != nil {
 		return fail(err)
 	}
 	ag.mu.Lock()
@@ -223,7 +243,7 @@ func (ag *Agent) handleStatus(w http.ResponseWriter, r *http.Request) {
 
 // handleNudge: someone published an update. From the LAN the host is always the
 // caller itself (so a nudge can't point us anywhere else); from this computer the
-// app may name the host it heard about.
+// app may name the host it heard about, or the landing page.
 func (ag *Agent) handleNudge(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "POST only", 405)
@@ -244,7 +264,7 @@ func (ag *Agent) handleNudge(w http.ResponseWriter, r *http.Request) {
 		}
 		host = net.JoinHostPort(remote, fmt.Sprint(req.Port))
 	}
-	if !validHost(host) {
+	if _, err := updateRoot(host); err != nil {
 		http.Error(w, "bad host", 400)
 		return
 	}

@@ -1,11 +1,14 @@
 # Builds Wild Link for Windows and Mac and publishes a GitHub release with:
 #
 #   WildLink-Setup.exe          Windows installer (first install)
+#   WildLink.exe                the bare Windows program (what a computer downloads to update itself)
 #   WildLink-mac.zip / .dmg     Mac app (first install)
 #   WildLink-X.Y.Z-update.zip   the update file the admin publishes to the office
 #
 # The admin's Wild Link picks up the update file with "Check GitHub for updates",
 # signs it with the admin key and every computer in the office installs it silently.
+# The signed manifest then goes on the landing page (see "Releasing" in README.md),
+# and every other computer with Wild Link fetches these same files from this release.
 #
 # To release: set appVersion in main.go, commit, then push a tag:
 #   git tag v3.0.1 && git push origin v3.0.1
@@ -69,26 +72,7 @@ jobs:
       - name: Build the Mac app
         run: |
           set -e
-          V=$(grep -oE 'appVersion[[:space:]]*=[[:space:]]*"[^"]+"' main.go | cut -d'"' -f2)
-          APP=WildLink.app/Contents
-          mkdir -p "$APP/MacOS" "$APP/Resources"
-          # the service (both Apple Silicon and Intel)
-          for arch in arm64 amd64; do
-            GOOS=darwin GOARCH=$arch CGO_ENABLED=0 go build -trimpath \
-              -ldflags "-s -w -X main.appVersion=$V" -o "wildlink-$arch" .
-          done
-          lipo -create -output "$APP/Resources/wildlink" wildlink-arm64 wildlink-amd64
-          # the native window
-          swiftc -O -target arm64-apple-macos11 -o WildLink-arm64 mac/main.swift
-          swiftc -O -target x86_64-apple-macos11 -o WildLink-x86_64 mac/main.swift
-          lipo -create -output "$APP/MacOS/WildLink" WildLink-arm64 WildLink-x86_64
-          cp Info.plist.mac "$APP/Info.plist"
-          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $V" -c "Set :CFBundleVersion $V" "$APP/Info.plist"
-          cp wildlink.icns "$APP/Resources/"
-          chmod 755 "$APP/MacOS/WildLink" "$APP/Resources/wildlink"
-          # ad-hoc signature: required for Apple Silicon to run it at all
-          codesign --force --deep --sign - WildLink.app
-          codesign --verify --deep --strict WildLink.app
+          sh mac/build.sh
           ditto -c -k --sequesterRsrc --keepParent WildLink.app WildLink-mac.zip
           mkdir dmg && cp -R WildLink.app dmg/ && ln -s /Applications dmg/Applications
           hdiutil create -volname "Wild Link" -srcfolder dmg -ov -format UDZO WildLink.dmg
@@ -132,6 +116,7 @@ jobs:
           generate_release_notes: true
           files: |
             dist/windows/WildLink-Setup.exe
+            dist/windows/WildLink.exe
             dist/mac/WildLink-mac.zip
             dist/mac/WildLink.dmg
             WildLink-${{ steps.bundle.outputs.version }}-update.zip

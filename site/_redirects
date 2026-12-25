@@ -1,1 +1,2 @@
 / /download 302
+/update/files/:version/:name https://github.com/vatsalmandali/wildlink/releases/download/v:version/:name 302

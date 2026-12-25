@@ -31,7 +31,7 @@ import (
 )
 
 // githubRepo is where release builds are published (-X main.githubRepo=owner/name).
-var githubRepo = "rajdeep564/wildlink"
+var githubRepo = "vatsalmandali/wildlink"
 
 type Device struct {
 	IP         string   `json:"ip"`

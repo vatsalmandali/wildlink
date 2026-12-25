@@ -22,6 +22,20 @@
   list.hidden = false;
   show(/Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent) ? 'mac' : 'win');
 
+  // The current version and its one-line note, from the same signed file the app reads.
+  fetch('/update/manifest.json', { cache: 'no-cache' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((m) => {
+      if (!m || !/^\d+(\.\d+){1,3}$/.test(m.version || '')) return;
+      const v = document.getElementById('ver');
+      const b = document.createElement('b');
+      b.textContent = 'Version ' + m.version;
+      v.append(b);
+      if (m.notes) v.append(' \u00b7 ' + String(m.notes).slice(0, 200));
+      v.hidden = false;
+    })
+    .catch(() => {});
+
   for (const b of document.querySelectorAll('[data-copy]')) {
     const label = b.querySelector('span');
     const idle = label.textContent;

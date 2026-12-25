@@ -435,7 +435,7 @@ func TestPublishServeAndVerify(t *testing.T) {
 		t.Fatal(err)
 	}
 	dest := filepath.Join(t.TempDir(), "WildLink.new.exe")
-	if err := downloadVerified(host, got.Files["windows"], dest); err != nil {
+	if err := downloadVerified(host, got, got.Files["windows"], dest); err != nil {
 		t.Fatal(err)
 	}
 	if b, _ := os.ReadFile(dest); !bytes.Equal(b, exe) {
@@ -444,7 +444,7 @@ func TestPublishServeAndVerify(t *testing.T) {
 	// A file that doesn't match the signed checksum is rejected.
 	f := got.Files["windows"]
 	f.SHA256 = strings.Repeat("0", 64)
-	if err := downloadVerified(host, f, dest); err == nil {
+	if err := downloadVerified(host, got, f, dest); err == nil {
 		t.Fatal("checksum mismatch accepted")
 	}
 	// Older versions can't be published over newer ones.

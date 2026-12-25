@@ -8,7 +8,7 @@ Wild Link is an office messenger and file-transfer app for Windows and Mac compu
 - **Nobody has to be online**: a message or file for someone whose Wild Link is closed waits on the sender's computer (`outbox.json`) and is delivered by itself, in order, as soon as that person is heard on the network again, including after the sender restarts. It shows "Will be delivered when … is online" until then, and is given up on after 30 days.
 - **Profiles**: each person sets a name, a photo and a status line ("3D team · in a meeting").
 - **Big files, fast**: photos, videos and documents of any size go straight from one computer to the other. Files are split into 4 MB pieces sent over several connections at once. Each piece is checksummed, and a transfer that's cut off resumes where it stopped. Files picked with the + button (Windows) are sent from where they are, with no copy and no wait. Dropped files start sending while they're still being copied in. Each transfer shows speed and time left, and can be cancelled; a cancelled transfer clears on both computers.
-- **Automatic updates from the admin's computer**: publish once and every computer updates itself, with nobody clicking anything. Afterwards each person gets a system notification and a short "what's new" note in the app.
+- **Automatic updates, in the office and out of it**: publish once and every computer with Wild Link updates itself, with nobody clicking anything. Afterwards each person gets a system notification and a short "what's new" note in the app.
 - **Admin screen**: lists every computer that's switched on, which Wild Link version it runs, and installs Wild Link on the ones that don't have it.
 
 ## Setting up an office
@@ -26,7 +26,8 @@ After that first install, nobody touches those computers again: every version yo
 - The admin's Wild Link signs a small manifest (version plus SHA-256 of each file) with the Ed25519 admin key, and serves it with the files on port 47821.
 - Each computer runs an **update agent**. On Windows it's a scheduled task (`WildLinkAgent`) that runs `WildLink.exe --agent` as SYSTEM, so it can replace the program in Program Files. On the Mac it runs inside the app.
 - The agent is nudged when the admin publishes. It also hears the admin's announcement and checks every 20 minutes anyway. It downloads the new build, verifies the signature against the public key compiled into Wild Link, checks the SHA-256, swaps the program file and restarts. An open chat window shows "Updating…", reconnects by itself, and then shows what changed. If the window was closed, a system notification says Wild Link was updated. The note's text lives in `NEWS` at the top of the script in `ui.html`: edit it for each release.
-- Nothing unsigned is ever installed, and versions never go backwards. Updates are fetched only from private LAN addresses.
+- **Outside the office too.** The same signed manifest is put on the landing page (`https://link.wildchildstudios.com/update/manifest.json`), and every agent looks there once an hour, so a computer that never sees the admin's computer still updates itself. The page sends it to the GitHub release for the program, which it checks against the manifest like any other. A copy that can't install by itself (never installed, or a Mac app owned by another user) shows "Wild Link X.Y.Z is available" with an Update button that opens the download page.
+- Nothing unsigned is ever installed, and versions never go backwards. Updates are fetched only from private LAN addresses and from that one page, and the page can't hand out anything the admin key didn't sign: signature and SHA-256 are checked the same way wherever the files come from. `.github/workflows/update-test.yml` proves both halves on a real Windows computer and a real Mac.
 
 Ports: TCP 47821 (chat, files, updates), UDP 47822 (discovery), TCP 47823 (update agent). The Windows installer opens all three for `WildLink.exe` on every network type.
 
@@ -49,6 +50,7 @@ The lines run `site/win` and `site/mac`, which download the newest release, inst
 2. Commit, then `git tag vX.Y.Z && git push origin vX.Y.Z`.
 3. GitHub Actions builds the Windows installer, the native Mac app (on a Mac runner) and `WildLink-X.Y.Z-update.zip`, and publishes a release.
 4. On the admin computer, open *Admin → Check GitHub for updates → Publish*. The office updates within a minute.
+5. Still on the admin computer, run `sh publish-web.sh`. It copies the manifest Admin just signed to the landing page, and every other computer with Wild Link 4.1.3 or later updates itself within the hour.
 
 ## Building by hand
 
@@ -56,7 +58,7 @@ Requires Go 1.22+ (no other dependencies) and NSIS.
 
 ```
 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-H windowsgui -s -w" -o WildLink.exe .
-makensis -DVERSION=4.1.2 installer.nsi     # WildLink-Setup.exe
+makensis -DVERSION=4.1.3 installer.nsi     # WildLink-Setup.exe
 go test ./...
 ```
 

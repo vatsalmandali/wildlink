@@ -38,7 +38,7 @@ import (
 var uiFS embed.FS
 
 // appVersion can be set at build time with -ldflags "-X main.appVersion=3.0.1".
-var appVersion = "4.1.2"
+var appVersion = "4.1.3"
 
 // defaultGiphyKey can be baked in at build time:
 //
@@ -75,6 +75,7 @@ type Config struct {
 	GiphyKey    string   `json:"giphyKey,omitempty"`
 	LastVersion string   `json:"lastVersion,omitempty"` // the version that last ran here
 	WhatsNew    bool     `json:"whatsNew,omitempty"`    // an update arrived and its note hasn't been read yet
+	UpdateTold  string   `json:"updateTold,omitempty"`  // the newer version this person was last notified about
 }
 
 type Peer struct {
@@ -145,6 +146,7 @@ type App struct {
 	outGen     map[string]int                // goes up each time this person comes online
 	admin      *Admin                        // set when this computer holds the admin key
 	agent      *Agent                        // the in-app update agent (Mac)
+	avail      *availUpdate                  // a newer version this copy couldn't install by itself (webupdate.go)
 }
 
 var (
@@ -260,6 +262,7 @@ func main() {
 	if a.admin != nil {
 		go a.adminLoop()
 	}
+	go a.webUpdateLoop()
 	startTray(a)
 	if updated {
 		// Tell whoever is at this computer that it updated itself; the window shows the details.
@@ -271,7 +274,10 @@ func main() {
 
 	mux := a.routes()
 
-	if !background {
+	// A copy nobody has named yet opens its window even when it was started quietly
+	// (at sign-in, or after an install from the admin's computer): it asks for the
+	// person's name, and stays invisible to everyone else until it has one.
+	if !background || a.cfg.Name == "" {
 		go func() { time.Sleep(300 * time.Millisecond); openWindow() }()
 	}
 	log.Printf("Wild Link %s listening on :%d", appVersion, httpPort)
@@ -314,6 +320,7 @@ func (a *App) routes() *http.ServeMux {
 	mux.HandleFunc("/api/startup", localOnly(a.handleStartup))
 	mux.HandleFunc("/api/quit", localOnly(a.handleQuit))
 	mux.HandleFunc("/api/updates", localOnly(a.handleUpdatesInfo))
+	mux.HandleFunc("/api/update", localOnly(a.handleUpdateNow))
 	mux.HandleFunc("/api/agent/hosts", localOnly(a.handleAgentHosts))
 	mux.HandleFunc("/api/agent/updated", localOnly(a.handleAgentUpdated))
 	mux.HandleFunc("/api/agent/updating", localOnly(a.handleAgentUpdating))
@@ -676,6 +683,10 @@ func (a *App) handleEvents(w http.ResponseWriter, r *http.Request) {
 	send := func(b []byte) { fmt.Fprintf(w, "data: %s\n\n", b); fl.Flush() }
 	mb, _ := json.Marshal(a.meEvent())
 	send(mb)
+	if ev := a.availEvent(); ev["version"] != "" {
+		ub, _ := json.Marshal(ev)
+		send(ub)
+	}
 	pb, _ := json.Marshal(map[string]any{"type": "peers", "peers": a.peerList()})
 	send(pb)
 	a.mu.Lock()

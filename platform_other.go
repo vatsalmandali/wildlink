@@ -19,6 +19,7 @@ func opener() string {
 
 func openWindow()          { exec.Command(opener(), uiURL).Start() }
 func openPath(p string)    { exec.Command(opener(), p).Start() }
+func openURL(u string)     { exec.Command(opener(), u).Start() }
 func startupEnabled() bool { return false }
 func setStartup(bool) error {
 	return errors.New("start with system is only supported on Windows")

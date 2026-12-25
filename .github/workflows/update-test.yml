@@ -1,0 +1,175 @@
+# Proves that an installed Wild Link updates itself from the landing page, on a real
+# Windows computer and a real Mac, and that it refuses anything the admin key didn't sign.
+#
+# Nothing real is touched: the test builds an "old" (1.0.0) and a "new" (9.9.9) Wild Link
+# that trust a throwaway key made on the spot, and look for updates on a stand-in page
+# served on the test computer itself (.github/updtest).
+name: Update test
+
+on:
+  push:
+    paths:
+      - "update.go"
+      - "webupdate.go"
+      - "agent*.go"
+      - "installer.nsi"
+      - "mac/**"
+      - ".github/updtest/**"
+      - ".github/workflows/update-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+
+      - name: Build an old and a new Wild Link that trust a throwaway key
+        shell: bash
+        run: |
+          set -e
+          (cd .github/updtest && go build -o ../../updtest.exe .)
+          PUB=$(./updtest.exe key t/seed)
+          ./updtest.exe key t/stranger > /dev/null
+          X="-X main.updatePublicKey=$PUB -X main.webUpdateBase=http://127.0.0.1:8765"
+          mkdir -p t/new
+          go build -trimpath -ldflags "-H windowsgui -s -w -X main.appVersion=9.9.9 $X" -o t/new/WildLink.exe .
+          go build -trimpath -ldflags "-H windowsgui -s -w -X main.appVersion=1.0.0 $X" -o WildLink.exe .
+          export PATH="/c/Program Files (x86)/NSIS:$PATH"
+          command -v makensis > /dev/null || choco install nsis -y --no-progress
+          makensis -V2 -DVERSION=1.0.0 installer.nsi
+          ./updtest.exe sign t/seed t/site 9.9.9 windows=t/new/WildLink.exe
+
+      - name: Install the old one; it must update itself from the page
+        shell: pwsh
+        run: |
+          Start-Process -FilePath .\updtest.exe -ArgumentList 'serve', 't/site', '127.0.0.1:8765' -WindowStyle Hidden
+          # a person's profile, so this copy is like one somebody already uses
+          $data = Join-Path $env:APPDATA 'WildLink'
+          New-Item -ItemType Directory -Force $data | Out-Null
+          '{"id":"c1c1c1c1c1c1c1c1","name":"Runner","startupSet":true,"lastVersion":"1.0.0"}' | Set-Content -Encoding ascii (Join-Path $data 'config.json')
+
+          $p = Start-Process -FilePath .\WildLink-Setup.exe -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "installer exit code $($p.ExitCode)" }
+          $exe = Join-Path $env:ProgramFiles 'WildLink\WildLink.exe'
+          if (-not (Test-Path $exe)) { throw 'Wild Link was not installed' }
+          Start-Process -FilePath $exe -ArgumentList '--background'
+          schtasks /query /tn WildLinkAgent /fo list | Select-String 'TaskName|Status'
+
+          $want = (Get-FileHash t\new\WildLink.exe).Hash
+          $ok = $false
+          foreach ($i in 1..48) {
+            Start-Sleep -Seconds 5
+            $have = (Get-FileHash $exe).Hash
+            $v = try { (Invoke-RestMethod -TimeoutSec 3 http://127.0.0.1:47821/api/version).version } catch { '' }
+            "after $($i * 5)s: the installed program is $(if ($have -eq $want) { 'the new one' } else { 'still the old one' }); the app answers '$v'"
+            if ($have -eq $want -and $v -eq '9.9.9') { $ok = $true; break }
+          }
+          '--- updater log ---'
+          Get-Content (Join-Path $env:ProgramData 'WildLink\agent.log') -ErrorAction SilentlyContinue
+          if (-not $ok) { throw 'the installed copy did not update itself from the page' }
+          "::notice title=Windows::An installed Wild Link 1.0.0 updated itself to 9.9.9 from the page, with nobody clicking anything."
+
+      - name: It must refuse what the admin key didn't sign
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:ProgramFiles 'WildLink\WildLink.exe'
+          $log = Join-Path $env:ProgramData 'WildLink\agent.log'
+          $before = (Get-FileHash $exe).Hash
+          function Wait-ForLog($text, $what) {
+            foreach ($i in 1..30) {
+              # ask the updater to look now (it answers once it has restarted after the update)
+              try { Invoke-RestMethod -TimeoutSec 3 -Method Post -Uri http://127.0.0.1:47823/agent/nudge -ContentType 'application/json' -Body '{"host":"web"}' | Out-Null } catch {}
+              Start-Sleep -Seconds 4
+              if ((Get-Content $log -Raw -ErrorAction SilentlyContinue) -match [regex]::Escape($text)) { "refused: $what"; return }
+            }
+            Get-Content $log -ErrorAction SilentlyContinue
+            throw "not refused: $what"
+          }
+
+          # 1. a newer version signed by someone else
+          .\updtest.exe sign t/stranger t/site 10.0.0 windows=t/new/WildLink.exe
+          Wait-ForLog 'signature does not match the admin key' 'a version signed with another key'
+
+          # 2. a newer version signed by the admin, with the program swapped afterwards
+          .\updtest.exe sign t/seed t/site 10.0.1 windows=t/new/WildLink.exe
+          .\updtest.exe flip t/site/release/v10.0.1/WildLink.exe
+          Wait-ForLog 'checksum does not match the signed manifest' 'a program changed after it was signed'
+
+          $v = (Invoke-RestMethod -TimeoutSec 5 http://127.0.0.1:47821/api/version).version
+          if ((Get-FileHash $exe).Hash -ne $before -or $v -ne '9.9.9') { throw "the installed program changed (now answers '$v')" }
+          "::notice title=Windows::Refused a version signed with another key and a program swapped after signing; still on 9.9.9."
+
+  mac:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+
+      - name: Build an old and a new Wild Link that trust a throwaway key
+        run: |
+          set -e
+          (cd .github/updtest && go build -o ../../updtest .)
+          PUB=$(./updtest key t/seed)
+          ./updtest key t/stranger > /dev/null
+          export EXTRA_LDFLAGS="-X main.updatePublicKey=$PUB -X main.webUpdateBase=http://127.0.0.1:8765"
+          V=9.9.9 OUT=t/new sh mac/build.sh
+          (cd t/new && ditto -c -k --sequesterRsrc --keepParent WildLink.app WildLink-mac.zip)
+          V=1.0.0 OUT=t/old sh mac/build.sh
+          ./updtest sign t/seed t/site 9.9.9 mac=t/new/WildLink-mac.zip
+
+      - name: Install the old one; it must update itself from the page
+        run: |
+          set -e
+          ./updtest serve t/site 127.0.0.1:8765 &
+          DATA="$HOME/Library/Application Support/WildLink"
+          mkdir -p "$DATA" "$HOME/Applications"
+          echo '{"id":"d1d1d1d1d1d1d1d1","name":"Runner","startupSet":true,"lastVersion":"1.0.0"}' > "$DATA/config.json"
+          cp -R t/old/WildLink.app "$HOME/Applications/"
+          APP="$HOME/Applications/WildLink.app"
+          open "$APP"
+          ok=
+          for i in $(seq 1 48); do
+            sleep 5
+            have=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist" 2>/dev/null || true)
+            v=$(curl -s -m 3 http://127.0.0.1:47821/api/version | sed -E 's/.*"version":"([^"]*)".*/\1/' || true)
+            echo "after $((i * 5))s: the installed app is $have; it answers '$v'"
+            if [ "$have" = 9.9.9 ] && [ "$v" = 9.9.9 ]; then ok=1; break; fi
+          done
+          echo '--- log ---'; tail -40 "$DATA/wildlink.log" || true
+          [ -n "$ok" ] || { echo '::error::the installed copy did not update itself from the page'; exit 1; }
+          codesign --verify --deep --strict "$APP"
+          echo "::notice title=Mac::An installed Wild Link 1.0.0 updated itself to 9.9.9 from the page, with nobody clicking anything."
+
+      - name: It must refuse what the admin key didn't sign
+        run: |
+          set -e
+          DATA="$HOME/Library/Application Support/WildLink"
+          APP="$HOME/Applications/WildLink.app"
+          refused() { # text-in-log, description
+            for i in $(seq 1 30); do
+              curl -s -m 3 -X POST -H 'Content-Type: application/json' -d '{"host":"web"}' http://127.0.0.1:47823/agent/nudge > /dev/null || true
+              sleep 4
+              if grep -qF "$1" "$DATA/wildlink.log"; then echo "refused: $2"; return 0; fi
+            done
+            tail -40 "$DATA/wildlink.log"; echo "::error::not refused: $2"; return 1
+          }
+          ./updtest sign t/stranger t/site 10.0.0 mac=t/new/WildLink-mac.zip
+          refused 'signature does not match the admin key' 'a version signed with another key'
+          ./updtest sign t/seed t/site 10.0.1 mac=t/new/WildLink-mac.zip
+          ./updtest flip t/site/release/v10.0.1/WildLink-mac.zip
+          refused 'checksum does not match the signed manifest' 'a program changed after it was signed'
+          have=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")
+          v=$(curl -s -m 5 http://127.0.0.1:47821/api/version | sed -E 's/.*"version":"([^"]*)".*/\1/')
+          [ "$have" = 9.9.9 ] && [ "$v" = 9.9.9 ] || { echo "::error::the installed app changed (now $have, answers '$v')"; exit 1; }
+          echo "::notice title=Mac::Refused a version signed with another key and a program swapped after signing; still on 9.9.9."

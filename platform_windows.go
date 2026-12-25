@@ -38,6 +38,9 @@ func openWindow() {
 
 func openPath(p string) { exec.Command("explorer", p).Start() }
 
+// openURL shows a web page in the person's own browser.
+func openURL(u string) { hidden(exec.Command("rundll32", "url.dll,FileProtocolHandler", u)).Start() }
+
 func startupEnabled() bool {
 	return hidden(exec.Command("reg", "query", runKey, "/v", appName)).Run() == nil
 }

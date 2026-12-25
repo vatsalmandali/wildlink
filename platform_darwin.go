@@ -41,6 +41,7 @@ func openWindow() {
 }
 
 func openPath(p string)   { exec.Command("open", p).Start() }
+func openURL(u string)    { exec.Command("/usr/bin/open", u).Start() }
 func revealPath(p string) { exec.Command("open", "-R", p).Start() }
 
 const loginLabel = "com.wildlink.app.login"

@@ -7,6 +7,12 @@ package main
 // the public key below before it downloads or installs anything, so nobody else on
 // the network can push software to the office, even though updates travel over
 // plain HTTP on the LAN.
+//
+// The same signed manifest is also put on the landing page, so a copy that is not on
+// the admin's network still learns about a new version and installs it. The page is
+// only a place to fetch from: the signature and checksums are checked exactly as
+// they are in the office, so neither the page nor anyone in between can hand out a
+// program the admin key did not sign.
 
 import (
 	"crypto/ed25519"
@@ -19,6 +25,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"runtime"
 	"strconv"
@@ -133,8 +140,35 @@ func newerVersion(a, b string) bool {
 	return false
 }
 
-// validHost accepts "ip:port" on a private or loopback IPv4 address only, so an
-// update can never be fetched from the internet or some other odd place.
+// webUpdateBase is the landing page: the one place outside the local network an
+// update may be fetched from. A test build points it at a page on the same computer
+// with -ldflags "-X main.webUpdateBase=http://127.0.0.1:8765".
+var webUpdateBase = "https://link.wildchildstudios.com"
+
+// webSource stands for the landing page wherever an update host ("ip:port") is expected.
+const webSource = "web"
+
+// updateRoot is where a source keeps its manifest and files.
+func updateRoot(host string) (string, error) {
+	if host != webSource {
+		if !validHost(host) {
+			return "", fmt.Errorf("refusing update host %q", host)
+		}
+		return "http://" + host + "/update", nil
+	}
+	u, err := url.Parse(webUpdateBase)
+	if err != nil || u.Host == "" {
+		return "", errors.New("no update page built in")
+	}
+	ip := net.ParseIP(u.Hostname())
+	if u.Scheme != "https" && !(u.Scheme == "http" && ip != nil && ip.IsLoopback()) {
+		return "", errors.New("the update page must be https")
+	}
+	return strings.TrimRight(webUpdateBase, "/") + "/update", nil
+}
+
+// validHost accepts "ip:port" on a private or loopback IPv4 address only, so the
+// only place on the internet an update can come from is the landing page above.
 func validHost(h string) bool {
 	host, port, err := net.SplitHostPort(h)
 	if err != nil {
@@ -148,15 +182,17 @@ func validHost(h string) bool {
 	return err == nil && p > 0 && p < 65536
 }
 
-var updateHTTP = &http.Client{Timeout: 8 * time.Second}
+var updateHTTP = &http.Client{Timeout: 12 * time.Second}
 
-// fetchManifest downloads and verifies the manifest an update host publishes.
+// fetchManifest downloads and verifies the manifest an update source publishes: an
+// admin's computer on the local network ("ip:port"), or the landing page (webSource).
 func fetchManifest(host string) (*Manifest, error) {
-	if !validHost(host) {
-		return nil, fmt.Errorf("refusing update host %q", host)
+	root, err := updateRoot(host)
+	if err != nil {
+		return nil, err
 	}
 	get := func(path string) ([]byte, error) {
-		resp, err := updateHTTP.Get("http://" + host + path)
+		resp, err := updateHTTP.Get(root + path)
 		if err != nil {
 			return nil, err
 		}
@@ -166,24 +202,37 @@ func fetchManifest(host string) (*Manifest, error) {
 		}
 		return io.ReadAll(io.LimitReader(resp.Body, 256<<10))
 	}
-	raw, err := get("/update/manifest.json")
+	raw, err := get("/manifest.json")
 	if err != nil {
 		return nil, err
 	}
-	sig, err := get("/update/manifest.sig")
+	sig, err := get("/manifest.sig")
 	if err != nil {
 		return nil, err
 	}
 	return verifyManifest(raw, string(sig))
 }
 
-// downloadVerified fetches one manifest file into dest and checks size and SHA-256.
-func downloadVerified(host string, f ManifestFile, dest string) error {
-	if f.Name == "" || f.Size <= 0 || len(f.SHA256) != 64 {
+// downloadVerified fetches one file of a verified manifest into dest and checks its
+// size and SHA-256. An admin's computer serves only its published version; the
+// landing page keeps each version's files under that version's number.
+func downloadVerified(host string, man *Manifest, f ManifestFile, dest string) error {
+	if f.Name == "" || f.Size <= 0 || len(f.SHA256) != 64 || strings.ContainsAny(f.Name, `/\`) {
 		return errors.New("manifest entry incomplete")
 	}
+	root, err := updateRoot(host)
+	if err != nil {
+		return err
+	}
+	from := root + "/files/" + url.PathEscape(f.Name)
+	if host == webSource {
+		if !validVersion(man.Version) {
+			return errors.New("manifest version is not a version number")
+		}
+		from = root + "/files/" + man.Version + "/" + url.PathEscape(f.Name)
+	}
 	c := &http.Client{Timeout: 30 * time.Minute}
-	resp, err := c.Get("http://" + host + "/update/files/" + f.Name)
+	resp, err := c.Get(from)
 	if err != nil {
 		return err
 	}
