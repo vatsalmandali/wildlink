@@ -30,7 +30,8 @@ func newTestApp(t *testing.T, name string) *App {
 	t.Helper()
 	dir := t.TempDir()
 	a := &App{peers: map[string]*Peer{}, seen: map[string]bool{}, subs: map[chan []byte]struct{}{},
-		rx: map[string]*rxState{}, cancels: map[string]context.CancelFunc{}, refs: map[string]string{}, pokes: map[string]time.Time{}}
+		rx: map[string]*rxState{}, cancels: map[string]context.CancelFunc{}, refs: map[string]string{}, pokes: map[string]time.Time{},
+		outQ: map[string][]Message{}, outBusy: map[string]bool{}, outNext: map[string]time.Time{}, outFail: map[string]int{}, outGen: map[string]int{}}
 	a.dataDir, a.dlDir = dir, filepath.Join(dir, "files")
 	os.MkdirAll(filepath.Join(a.dlDir, "Sent"), 0o755)
 	a.cfg = Config{ID: randID(), Name: name}

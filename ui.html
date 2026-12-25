@@ -182,10 +182,10 @@ header .sub{color:var(--sub);font-size:11.5px;line-height:1.3;white-space:nowrap
 .mine .bub{background:linear-gradient(180deg,var(--accent),var(--accent2));color:#fff}
 .mine .bub::selection,.mine .bub *::selection{background:rgba(255,255,255,.36)}
 /* the last bubble of a run points at whoever said it */
-.line:last-child > .bub::before{content:"";position:absolute;bottom:0;left:-7px;width:20px;height:20px;background:var(--theirs);border-bottom-right-radius:16px}
-.line:last-child > .bub::after{content:"";position:absolute;bottom:0;left:-10px;width:10px;height:20px;background:var(--chat);border-bottom-right-radius:10px}
-.mine .line:last-child > .bub::before{left:auto;right:-7px;background:var(--accent2);border-radius:0 0 0 16px}
-.mine .line:last-child > .bub::after{left:auto;right:-10px;border-radius:0 0 0 10px}
+.line:last-of-type > .bub::before{content:"";position:absolute;bottom:0;left:-7px;width:20px;height:20px;background:var(--theirs);border-bottom-right-radius:16px}
+.line:last-of-type > .bub::after{content:"";position:absolute;bottom:0;left:-10px;width:10px;height:20px;background:var(--chat);border-bottom-right-radius:10px}
+.mine .line:last-of-type > .bub::before{left:auto;right:-7px;background:var(--accent2);border-radius:0 0 0 16px}
+.mine .line:last-of-type > .bub::after{left:auto;right:-10px;border-radius:0 0 0 10px}
 .line > .bub.media::before,.line > .bub.media::after,.line > .bub.stk::before,.line > .bub.stk::after,.line > .bub.gone::before,.line > .bub.gone::after{content:none}
 .bub a{color:inherit;text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1px;cursor:pointer}
 .bub.gone,.mine .bub.gone{background:none;box-shadow:inset 0 0 0 1px var(--line2);color:var(--faint);font-size:13px;cursor:default}
@@ -238,6 +238,9 @@ img.sticker{width:132px;height:132px;object-fit:contain;display:block}
 /* composer: one glass capsule, floating */
 .composer{position:absolute;left:0;right:0;bottom:0;z-index:5;padding:28px 14px 14px;pointer-events:none;background:linear-gradient(var(--chat-0),var(--chat) 64%)}
 .composer > *{pointer-events:auto}
+.dstat{font-size:11.5px;line-height:1.3;color:var(--faint);margin:1px 4px 4px}
+.dstat.bad{color:var(--red)}
+.dstat:not(.bad):has(~ .dstat:not(.bad)){display:none}   /* a run of waiting messages says so once, under the last */
 .note{font-size:12.5px;color:var(--sub);padding:0 10px 9px;text-align:center}
 #transfers{display:flex;flex-direction:column;gap:7px}
 #transfers:not(:empty){padding-bottom:9px}
@@ -717,6 +720,7 @@ const NEWS = { lead:'Wild Link updated itself. Here’s what changed.', items:[
   {icon:'image', t:'Photos done properly', d:'Pictures and videos sit cleanly in the conversation. Point at one for its name and size, click to see it full size.'},
   {icon:'bolt', t:'Still as quick', d:'Files of any size go straight across the office network, and pick up where they stopped if interrupted.'},
 ]};
+NEWS.items.unshift({icon:'send', t:'Message people who are offline', d:'Send messages and files to someone whose Wild Link is closed. They arrive by themselves as soon as that person is back, in the order you sent them.'});
 
 /* ---------- icons: one stroke weight throughout ---------- */
 const P = {
@@ -902,15 +906,17 @@ function renderHeader(){
     a=allAv(34); $('hTitle').textContent='Everyone';
     const n=Object.values(S.peers).filter(p=>p.online).length;
     $('hSub').textContent = n===1 ? '1 other person online' : n ? `${n} people online` : 'Nobody else is online';
-    note.hidden=!!n; note.textContent='Nobody else is online, so messages can’t be sent right now.';
+    note.hidden=!!n; note.textContent = Object.keys(S.peers).length
+      ? 'Nobody else is online. They’ll get your messages when they open Wild Link.'
+      : 'Nobody else on this network has opened Wild Link yet, so there’s no one to message.';
   } else {
     const p=peerOf(S.cur);
     a=av(p.id,p.name,p.av,34,p.online); $('hTitle').textContent=p.name;
     $('hSub').textContent = [p.online?'Online':'Offline', p.status].filter(Boolean).join(' · ');
-    note.hidden=!!p.online; note.textContent=`${p.name} is offline. You can message them once they open Wild Link.`;
+    note.hidden=!!p.online; note.textContent=`${p.name} is offline. They’ll get your messages when they open Wild Link.`;
   }
   $('hAv').replaceChildren(a);
-  const blocked=!note.hidden;
+  const blocked = S.cur==='all' && !Object.keys(S.peers).length;   // offline people get theirs later; only nobody-at-all blocks
   $('input').disabled=false; $('attach').disabled=blocked; $('pickerBtn').disabled=blocked;
   $('send').disabled=blocked || !$('input').value.trim();
   if (blocked){ closePicker(); closeAttach(); }
@@ -956,7 +962,14 @@ function appendMsg(m, animate){
     line.oncontextmenu=e=>{ if (e.target.closest('a')||getSelection()?.toString()) return; e.preventDefault(); messageMenu(m, mine, more, e); };
   }
   ctx.body.append(line); ctx.from=m.from; ctx.ts=m.ts;
+  if (mine && !m.deleted && (m.pending || m.failed)) ctx.body.append(statusEl(m));
   if (stick) toBottom();
+}
+// the line under one of my messages that hasn't reached its person yet
+function statusEl(m){
+  const s=document.createElement('small'); s.className='dstat'+(m.failed?' bad':''); s.dataset.st=m.id;
+  s.textContent = m.failed ? 'Not delivered' : `Will be delivered when ${peerOf(m.to).name} is online`;
+  return s;
 }
 function bubble(m, mine){
   const b=document.createElement('div'); b.className='bub'; b.title=new Date(m.ts).toLocaleString([], {dateStyle:'medium', timeStyle:'short'});
@@ -1034,7 +1047,7 @@ function messageMenu(m, mine, anchor, at){
   }
   if (items.length) items.push('-');
   items.push({label:'Delete for me', icon:'trash', danger:true, fn:()=>del(m.id,'me')});
-  if (mine) items.push({label:'Delete for everyone', icon:'trash', danger:true, fn:()=>del(m.id,'all')});
+  if (mine) items.push({label:m.pending?'Don’t send':'Delete for everyone', icon:'trash', danger:true, fn:()=>del(m.id,'all')});
   showMenu(items, anchor, at);
 }
 async function del(id, scope){ try { await api('/api/delete',{id,scope}); } catch(e){ toast(e.message); } }
@@ -1141,6 +1154,15 @@ function connect(){
         if (c===S.cur){ const b=$('msgs'), top=b.scrollTop, was=stick; renderMsgs(); if (!was){ b.scrollTop=top; onScroll(); } }
         renderList();
       }
+    } else if (ev.type==='delivered' || ev.type==='failed'){
+      const m=S.msgs.find(x=>x.id===ev.id);
+      if (m){
+        m.pending=false; m.failed=ev.type==='failed';
+        const s=document.querySelector(`.dstat[data-st="${CSS.escape(ev.id)}"]`);
+        if (s && m.failed){ s.className='dstat bad'; s.textContent='Not delivered'; }
+        else if (s) s.remove();
+        else if (m.failed && convOf(m)===S.cur){ const b=$('msgs'), top=b.scrollTop, was=stick; renderMsgs(); if (!was){ b.scrollTop=top; onScroll(); } }
+      }
     } else if (ev.type==='transfer'){ showTransfer(ev); }
     else if (ev.type==='toast'){ toast(ev.text); }
     else if (ev.type==='updating'){ $('updBannerText').textContent=`Updating to Wild Link ${ev.version||''}…`.replace(' …','…'); $('banner').hidden=true; $('updBanner').hidden=false;
@@ -1183,6 +1205,7 @@ function showTransfer(t){
   const rate=t.rate>0?` · ${fmtSize(t.rate)}/s`:'', eta=t.eta>0?` · ${fmtEta(t.eta)} left`:'';
   el.querySelector('.s').textContent = t.state==='failed' ? (t.dir==='in'?'Interrupted. It picks up where it stopped when the sender tries again.':'Couldn’t finish. Check the other computer is on, then send it again to resume.')
     : t.state==='cancelled' ? 'Cancelled'
+    : t.state==='waiting' ? 'Couldn’t reach them. It sends by itself when they’re back online.'
     : t.state==='done' ? fmtSize(t.fileSize||t.size)
     : `${fmtSize(Math.min(t.done,t.size)/Math.max(1,t.size)*(t.fileSize||t.size))} of ${fmtSize(t.fileSize||t.size)}${rate}${eta}`;
   el.querySelector('.pb i').style.transform=`scaleX(${(t.state==='done'?100:pct)/100})`;
@@ -1196,7 +1219,7 @@ function showTransfer(t){
 /* ---------- sending ---------- */
 let sendChain=Promise.resolve();
 function sendText(){
-  const t=$('input').value; if (!t.trim() || !$('note').hidden) return;
+  const t=$('input').value; if (!t.trim() || $('attach').disabled) return;
   const to=S.cur;
   $('input').value=''; store.set('wl-draft-'+to,''); autosize(); stick=true; $('input').focus({preventScroll:true});
   // one at a time, in the order they were typed
@@ -1233,7 +1256,7 @@ async function pick(media){
   } catch(e){ if(!/already open/.test(e.message)){ toast(e.message); } }
 }
 function autosize(){ const i=$('input'); i.style.height='36px'; i.style.height=Math.min(Math.max(36,i.scrollHeight),150)+'px';
-  $('send').disabled=!i.value.trim()||!$('note').hidden; }
+  $('send').disabled=!i.value.trim()||$('attach').disabled; }
 
 /* ---------- stickers & GIFs ---------- */
 function cell(src, alt, onPick, onRemove){

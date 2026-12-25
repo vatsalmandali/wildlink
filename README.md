@@ -5,6 +5,7 @@ Wild Link is an office messenger and file-transfer app for Windows and Mac compu
 ## What it does
 
 - **Chat** with everyone at once or one person privately, with stickers, GIFs and message deletion (for me / for everyone).
+- **Nobody has to be online**: a message or file for someone whose Wild Link is closed waits on the sender's computer (`outbox.json`) and is delivered by itself, in order, as soon as that person is heard on the network again, including after the sender restarts. It shows "Will be delivered when … is online" until then, and is given up on after 30 days.
 - **Profiles**: each person sets a name, a photo and a status line ("3D team · in a meeting").
 - **Big files, fast**: photos, videos and documents of any size go straight from one computer to the other. Files are split into 4 MB pieces sent over several connections at once. Each piece is checksummed, and a transfer that's cut off resumes where it stopped. Files picked with the + button (Windows) are sent from where they are, with no copy and no wait. Dropped files start sending while they're still being copied in. Each transfer shows speed and time left, and can be cancelled; a cancelled transfer clears on both computers.
 - **Automatic updates from the admin's computer**: publish once and every computer updates itself, with nobody clicking anything. Afterwards each person gets a system notification and a short "what's new" note in the app.
@@ -55,7 +56,7 @@ Requires Go 1.22+ (no other dependencies) and NSIS.
 
 ```
 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-H windowsgui -s -w" -o WildLink.exe .
-makensis -DVERSION=4.1.1 installer.nsi     # WildLink-Setup.exe
+makensis -DVERSION=4.1.2 installer.nsi     # WildLink-Setup.exe
 go test ./...
 ```
 

@@ -148,9 +148,10 @@ func whoFor(to string, peers []Peer) string {
 	return "Everyone"
 }
 
-// sendMessageFile delivers one file message to every recipient and stores it once
-// at least one of them has it. path is the complete file on disk (for 2.x peers).
-func (a *App) sendMessageFile(peers []Peer, m Message, src fileSrc, path string, quiet bool) (int, string) {
+// sendMessageFile delivers one file message to everyone reachable (peers), keeps it
+// waiting for the people in later and for anyone it couldn't reach (see outbox.go),
+// and stores it. path is the complete file on disk (for 2.x peers).
+func (a *App) sendMessageFile(peers []Peer, later []string, m Message, src fileSrc, path string, quiet bool) (int, string) {
 	ctx, cancel := context.WithCancel(context.Background())
 	a.mu.Lock()
 	a.cancels[m.ID] = cancel
@@ -166,7 +167,6 @@ func (a *App) sendMessageFile(peers []Peer, m Message, src fileSrc, path string,
 	wire := m
 	wire.SavedAs = "" // the receiver decides where it goes
 	meta, _ := json.Marshal(wire)
-	metaHdr := base64.StdEncoding.EncodeToString(meta)
 
 	// One counter per recipient, so a retry that rewinds doesn't inflate the total.
 	progress := make([]int64, len(peers))
@@ -178,7 +178,7 @@ func (a *App) sendMessageFile(peers []Peer, m Message, src fileSrc, path string,
 		return n
 	}
 	finish := func(string) {}
-	if !quiet {
+	if !quiet && len(peers) > 0 {
 		finish = a.track(transfer{ID: m.ID, Dir: "out", Who: whoFor(m.To, peers), Name: m.File,
 			Size: size * int64(len(peers)), FileSize: size}, read)
 	}
@@ -193,38 +193,42 @@ func (a *App) sendMessageFile(peers []Peer, m Message, src fileSrc, path string,
 			defer wg.Done()
 			gate <- struct{}{}
 			defer func() { <-gate }()
-			var err error
-			if supportsChunks(p) {
-				err = a.sendChunked(ctx, p, meta, m.ID, src, size, &progress[i])
-			} else if err = src.waitDone(); err == nil {
-				err = a.sendToPeer(p, path, size, metaHdr, m.ID, &progress[i])
-			}
-			if err != nil {
+			if err := a.sendFileOnce(ctx, p, m, meta, src, path, &progress[i]); err != nil {
 				if ctx.Err() == nil {
 					log.Printf("send %s to %s: %v", m.File, p.Name, err)
 				}
 				fmu.Lock()
-				failed = append(failed, p.Name)
+				failed = append(failed, p.ID)
 				fmu.Unlock()
 			}
 		}(i, p)
 	}
 	wg.Wait()
-	if ctx.Err() != nil {
+	// Nothing is kept for later until the whole file is here (it may still be copying in).
+	if err := src.waitDone(); err != nil || ctx.Err() != nil {
 		a.abortAt(peers, m.ID)
 		finish("cancelled")
 		return 499, "cancelled"
 	}
 	if len(peers) > 0 && len(failed) == len(peers) {
-		finish("failed")
-		return 502, "couldn't deliver " + m.File + " to " + strings.Join(failed, ", ")
+		finish("waiting")
+	} else {
+		finish("done")
 	}
-	finish("done")
+	a.enqueue(m, append(failed, later...)...)
 	a.store(m)
-	if len(failed) > 0 {
-		return 207, "sent, but not to: " + strings.Join(failed, ", ")
-	}
 	return 204, ""
+}
+
+// sendFileOnce makes one attempt to get a file to one person.
+func (a *App) sendFileOnce(ctx context.Context, p Peer, m Message, meta []byte, src fileSrc, path string, progress *int64) error {
+	if supportsChunks(p) {
+		return a.sendChunked(ctx, p, meta, m.ID, src, m.FileSize, progress)
+	}
+	if err := src.waitDone(); err != nil {
+		return err
+	}
+	return a.sendToPeer(p, path, m.FileSize, base64.StdEncoding.EncodeToString(meta), m.ID, progress)
 }
 
 // abortAt tells each recipient that a cancelled transfer isn't coming, so it stops
@@ -458,7 +462,7 @@ func sendPiece(ctx context.Context, base, id string, src fileSrc, size int64, i 
 // sticker is "custom" for a user sticker image, "" for a normal file.
 func (a *App) sendFile(to, name string, src io.Reader, sticker string) (int, string) {
 	name = cleanName(name)
-	peers, err := a.targets(to)
+	peers, later, err := a.audience(to)
 	if err != nil {
 		return 409, err.Error()
 	}
@@ -487,8 +491,8 @@ func (a *App) sendFile(to, name string, src io.Reader, sticker string) (int, str
 	m := a.newMessage(to)
 	m.File, m.FileSize, m.Sticker = name, size, sticker
 	m.SavedAs = "Sent/" + filepath.Base(keep)
-	code, msg := a.sendMessageFile(peers, m, plainSrc{f}, keep, sticker != "")
-	if code >= 300 && code != 207 {
+	code, msg := a.sendMessageFile(peers, later, m, plainSrc{f}, keep, sticker != "")
+	if code >= 300 {
 		os.Remove(keep)
 	}
 	return code, msg
@@ -505,7 +509,7 @@ func (a *App) handleSendFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	to, name := q.Get("to"), cleanName(q.Get("name"))
-	peers, err := a.targets(to)
+	peers, later, err := a.audience(to)
 	if err != nil {
 		reply(w, 409, err.Error())
 		return
@@ -533,7 +537,7 @@ func (a *App) handleSendFile(w http.ResponseWriter, r *http.Request) {
 	}
 	done := make(chan result, 1)
 	go func() {
-		c, s := a.sendMessageFile(peers, m, g, keep, false)
+		c, s := a.sendMessageFile(peers, later, m, g, keep, false)
 		done <- result{c, s}
 	}()
 
@@ -573,7 +577,7 @@ func (a *App) handleSendFile(w http.ResponseWriter, r *http.Request) {
 	}
 	res := <-done
 	rd.Close()
-	if cerr != nil || (res.code >= 300 && res.code != 207) {
+	if cerr != nil || res.code >= 300 {
 		os.Remove(keep)
 	}
 	if cerr != nil {
@@ -595,8 +599,7 @@ func (a *App) handleSendPaths(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no files", 400)
 		return
 	}
-	peers, err := a.targets(req.To)
-	if err != nil {
+	if _, _, err := a.audience(req.To); err != nil {
 		reply(w, 409, err.Error())
 		return
 	}
@@ -624,12 +627,11 @@ func (a *App) handleSendPaths(w http.ResponseWriter, r *http.Request) {
 			m := a.newMessage(req.To)
 			m.File, m.FileSize, m.SavedAs = cleanName(filepath.Base(it.path)), it.size, "@ref:"+m.ID
 			a.addRef(m.ID, it.path)
-			code, msg := a.sendMessageFile(peers, m, plainSrc{f}, it.path, false)
+			peers, later, _ := a.audience(req.To) // asked per file: someone may have come or gone
+			code, msg := a.sendMessageFile(peers, later, m, plainSrc{f}, it.path, false)
 			f.Close()
 			if code >= 300 {
-				if code != 207 {
-					a.dropRef(m.ID)
-				}
+				a.dropRef(m.ID)
 				if code != 499 {
 					a.publish(map[string]any{"type": "toast", "text": msg})
 				}
@@ -779,7 +781,13 @@ func (a *App) handleXBegin(w http.ResponseWriter, r *http.Request) {
 
 	a.mu.Lock()
 	st := a.rx[m.ID]
+	have := st == nil && a.seen[m.ID]
 	a.mu.Unlock()
+	if have { // a second delivery of a file that already arrived
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]any{"missing": []int{}})
+		return
+	}
 	if st == nil {
 		var err error
 		if st, err = a.openRx(m, req.Size); err != nil {
@@ -932,7 +940,12 @@ func (a *App) handleXEnd(w http.ResponseWriter, r *http.Request) {
 	id := r.URL.Query().Get("id")
 	a.mu.Lock()
 	st := a.rx[id]
+	have := st == nil && a.seen[id]
 	a.mu.Unlock()
+	if have {
+		w.WriteHeader(204)
+		return
+	}
 	if st == nil {
 		http.Error(w, "unknown transfer", 404)
 		return

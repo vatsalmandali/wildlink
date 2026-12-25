@@ -38,7 +38,7 @@ import (
 var uiFS embed.FS
 
 // appVersion can be set at build time with -ldflags "-X main.appVersion=3.0.1".
-var appVersion = "4.1.1"
+var appVersion = "4.1.2"
 
 // defaultGiphyKey can be baked in at build time:
 //
@@ -104,6 +104,8 @@ type Message struct {
 	Deleted  bool   `json:"deleted,omitempty"` // shown as "This message was deleted"
 	FileSize int64  `json:"fileSize,omitempty"`
 	SavedAs  string `json:"savedAs,omitempty"` // where the file is on this computer (see resolveLocal)
+	Pending  bool   `json:"pending,omitempty"` // ours, waiting for its person to come online (only ever set for the window)
+	Failed   bool   `json:"failed,omitempty"`  // ours, and it could never be delivered
 	TS       int64  `json:"ts"`
 }
 
@@ -136,6 +138,11 @@ type App struct {
 	cancels    map[string]context.CancelFunc // outgoing transfers that can be cancelled
 	refs       map[string]string             // message ID -> original path of a file sent without a copy
 	pokes      map[string]time.Time          // update hosts recently passed to the agent
+	outQ       map[string][]Message          // peer ID -> messages waiting for that person (see outbox.go)
+	outBusy    map[string]bool               // a delivery to this person is running
+	outNext    map[string]time.Time          // when to try this person again after a failure
+	outFail    map[string]int                // failed tries in a row
+	outGen     map[string]int                // goes up each time this person comes online
 	admin      *Admin                        // set when this computer holds the admin key
 	agent      *Agent                        // the in-app update agent (Mac)
 }
@@ -210,6 +217,11 @@ func main() {
 		cancels:    map[string]context.CancelFunc{},
 		refs:       map[string]string{},
 		pokes:      map[string]time.Time{},
+		outQ:       map[string][]Message{},
+		outBusy:    map[string]bool{},
+		outNext:    map[string]time.Time{},
+		outFail:    map[string]int{},
+		outGen:     map[string]int{},
 		background: background,
 	}
 	a.setupDirs()
@@ -220,6 +232,8 @@ func main() {
 	}
 	updated := a.noteVersion()
 	a.loadHistory()
+	a.loadPeers()
+	a.loadOutbox()
 	a.loadRefs()
 	a.loadAdmin()
 
@@ -231,6 +245,7 @@ func main() {
 	}
 	go a.announceLoop()
 	go a.expiryLoop()
+	go a.outboxLoop()
 	go a.sweepParts()
 	go a.rxSweeper()
 	if runtime.GOOS == "darwin" || os.Getenv("WILDLINK_EMBED_AGENT") == "1" {
@@ -426,9 +441,11 @@ func (a *App) store(m Message) bool {
 	if len(a.history) > maxHistory {
 		a.history = a.history[len(a.history)-maxHistory:]
 	}
+	shown := m
+	shown.Pending = a.isWaitingLocked(m)
 	a.mu.Unlock()
 	a.appendHistory(m)
-	a.publish(map[string]any{"type": "msg", "msg": m})
+	a.publish(map[string]any{"type": "msg", "msg": shown})
 
 	if m.From != a.cfg.ID && !a.chatFocused() {
 		go notifyOS(notificationFor(m))
@@ -523,6 +540,7 @@ func (a *App) touchPeer(id, name, ip string, port int, an *announcement) {
 		a.peers[id] = p
 		changed = true
 	}
+	cameOnline, renamed := !p.Online, p.Name != name
 	// An IP change alone isn't pushed to the UI: a PC on both Wi-Fi and LAN
 	// is heard on two addresses and would otherwise flicker every few seconds.
 	if p.Name != name || !p.Online {
@@ -537,9 +555,15 @@ func (a *App) touchPeer(id, name, ip string, port int, an *announcement) {
 		p.Version, p.Status, p.Avatar, p.Host, p.OS = an.Version, an.Status, an.Avatar, an.Host, an.OS
 		hostNewer = an.Host != "" && newerVersion(an.Host, appVersion)
 	}
+	if renamed {
+		a.savePeersLocked()
+	}
 	a.mu.Unlock()
 	if changed {
 		a.publishPeers()
+	}
+	if cameOnline {
+		a.wake(id) // deliver what was waiting for them
 	}
 	if hostNewer {
 		a.pokeUpdate(net.JoinHostPort(ip, fmt.Sprint(port)))
@@ -655,7 +679,14 @@ func (a *App) handleEvents(w http.ResponseWriter, r *http.Request) {
 	pb, _ := json.Marshal(map[string]any{"type": "peers", "peers": a.peerList()})
 	send(pb)
 	a.mu.Lock()
-	hb, _ := json.Marshal(map[string]any{"type": "history", "msgs": a.history})
+	msgs := a.history
+	if waiting := a.waitingLocked(); len(waiting) > 0 {
+		msgs = append([]Message(nil), a.history...)
+		for i := range msgs {
+			msgs[i].Pending = waiting[msgs[i].ID]
+		}
+	}
+	hb, _ := json.Marshal(map[string]any{"type": "history", "msgs": msgs})
 	a.subs[ch] = struct{}{}
 	a.mu.Unlock()
 	send(hb)
@@ -922,8 +953,18 @@ func (a *App) loadHistory() {
 			}
 			continue
 		}
+		if m.Kind == "failed" {
+			a.seen[m.ID] = true
+			for i := range a.history {
+				if a.history[i].ID == m.Ref {
+					a.history[i].Failed = true
+				}
+			}
+			continue
+		}
 		if !a.seen[m.ID] {
 			a.seen[m.ID] = true
+			m.Pending = false
 			a.history = append(a.history, m)
 		}
 	}
@@ -1065,25 +1106,6 @@ var (
 	assetStamps     [][]byte // pairs: the link as written, the link with its suffix
 )
 
-func (a *App) targets(to string) ([]Peer, error) {
-	if to == "all" {
-		var out []Peer
-		for _, p := range a.peerList() {
-			if p.Online {
-				out = append(out, p)
-			}
-		}
-		return out, nil
-	}
-	a.mu.Lock()
-	p, ok := a.peers[to]
-	a.mu.Unlock()
-	if !ok || !p.Online {
-		return nil, errors.New("that person is offline right now")
-	}
-	return []Peer{*p}, nil
-}
-
 func (a *App) newMessage(to string) Message {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -1118,19 +1140,25 @@ func (a *App) handleSendSticker(w http.ResponseWriter, r *http.Request) {
 	reply(w, code, msg)
 }
 
-// deliver sends a text/sticker message to its recipients and stores it.
+// deliver sends a text/sticker message to everyone it is for who is reachable, keeps
+// it waiting for those who aren't (see outbox.go), and stores it.
 func (a *App) deliver(m Message) (int, string) {
-	peers, err := a.targets(m.To)
+	now, later, err := a.audience(m.To)
 	if err != nil {
 		return 409, err.Error()
 	}
 	body, _ := json.Marshal(m)
 	if m.To == "all" {
-		for _, p := range peers {
-			go postJSON(p, body)
+		a.enqueue(m, later...)
+		for _, p := range now {
+			go func(p Peer) {
+				if postJSON(p, body) != nil {
+					a.enqueue(m, p.ID)
+				}
+			}(p)
 		}
-	} else if err := postJSON(peers[0], body); err != nil {
-		return 502, "couldn't reach " + peers[0].Name + ": " + err.Error()
+	} else if len(now) == 0 || postJSON(now[0], body) != nil {
+		a.enqueue(m, m.To)
 	}
 	a.store(m)
 	return 204, ""
@@ -1166,7 +1194,7 @@ func (a *App) handleSendURL(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "only GIPHY links are supported", 400)
 		return
 	}
-	if _, err := a.targets(req.To); err != nil {
+	if _, _, err := a.audience(req.To); err != nil {
 		http.Error(w, err.Error(), 409)
 		return
 	}
@@ -1376,7 +1404,7 @@ func (a *App) handlePeerMsg(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad message", 400)
 		return
 	}
-	m.SavedAs = ""
+	m.SavedAs, m.Pending, m.Failed = "", false, false
 	a.noteSender(r, m)
 	if m.Kind == "delete" {
 		a.mu.Lock()
@@ -1394,7 +1422,9 @@ func (a *App) handlePeerMsg(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(204)
 		return
 	}
-	a.store(m)
+	if m.Kind == "" {
+		a.store(m)
+	}
 	w.WriteHeader(204)
 }
 
@@ -1422,11 +1452,26 @@ func (a *App) handleDelete(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		notice := Message{ID: randID(), From: me, FromName: name, To: target.To, Kind: "delete", Ref: target.ID, TS: time.Now().UnixMilli()}
-		peers, err := a.targets(target.To)
-		if err == nil {
+		// Whoever it was still waiting for never gets it; everyone else is told it's gone,
+		// now or when they are next online.
+		unsent := a.unqueue("", target.ID)
+		a.cancelTransfer(target.ID)
+		if now, later, err := a.audience(target.To); err == nil {
 			body, _ := json.Marshal(notice)
-			for _, p := range peers {
-				go postJSON(p, body)
+			for _, p := range now {
+				if unsent[p.ID] {
+					continue
+				}
+				go func(p Peer) {
+					if postJSON(p, body) != nil {
+						a.enqueue(notice, p.ID)
+					}
+				}(p)
+			}
+			for _, id := range later {
+				if !unsent[id] {
+					a.enqueue(notice, id)
+				}
 			}
 		}
 		a.applyDelete(notice)
