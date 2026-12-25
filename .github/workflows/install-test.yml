@@ -1,4 +1,4 @@
-# Runs the Mac one-line installer (site/mac) on real Macs, the way a person would,
+# Runs the Mac one-line installer on real Macs, the way a person would (then site/mac again over it),
 # and checks that Wild Link ends up installed, running and answering.
 name: Install test
 
@@ -27,7 +27,9 @@ jobs:
         run: |
           echo "::notice title=machine::$(sw_vers -productVersion) $(uname -m)"
           echo "::notice title=gatekeeper::$(spctl --status 2>&1 | head -1)"
-          cat site/mac | sh
+          # The exact line people paste, fetched from GitHub like they fetch it.
+          curl -fsSL https://raw.githubusercontent.com/vatsalmandali/wildlink/redesign-4.0/site/mac | sh
+          echo "::notice title=line::installed with the public line from GitHub"
 
       - name: Check it is installed and answering
         run: |
