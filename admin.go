@@ -611,6 +611,11 @@ func latestGitHubRelease() (*ghRelease, error) {
 		notes = notes[:i]
 	}
 	out.Notes = strings.TrimLeft(notes, "#* ")
+	// GitHub's own "Full Changelog: <link>" line is not a note for people: leave it
+	// empty, and the note written into the update file (notes.txt) is used instead.
+	if strings.Contains(out.Notes, "://") || strings.HasPrefix(strings.ToLower(out.Notes), "full changelog") {
+		out.Notes = ""
+	}
 	for _, as := range rel.Assets {
 		if strings.HasSuffix(strings.ToLower(as.Name), "-update.zip") {
 			out.URL, out.Size = as.URL, as.Size

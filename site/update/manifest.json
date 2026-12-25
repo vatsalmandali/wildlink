@@ -1,0 +1,23 @@
+{
+  "app": "WildLink",
+  "version": "4.1.3",
+  "notes": "Updates now reach every computer, and photos and videos have Show in folder",
+  "published": 1798187932,
+  "files": {
+    "mac": {
+      "name": "WildLink-mac.zip",
+      "size": 6756671,
+      "sha256": "d7aa13404a27ce5b93ee5372b7787a5d63a691b40bc621414c5dad71baa47631"
+    },
+    "setup": {
+      "name": "WildLink-Setup.exe",
+      "size": 2780257,
+      "sha256": "21c74b27a868a07775c78ca2f0f0de673089330d74843c541c2f58e4bbb9e670"
+    },
+    "windows": {
+      "name": "WildLink.exe",
+      "size": 7878656,
+      "sha256": "9b61a09839bee2a30cf683fdd5bd59edab3590a2ee6f4b839b1a42705958b8f4"
+    }
+  }
+}
