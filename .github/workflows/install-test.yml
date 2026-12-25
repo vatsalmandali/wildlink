@@ -26,6 +26,7 @@ jobs:
       - name: Install with the one-liner
         run: |
           echo "::notice title=machine::$(sw_vers -productVersion) $(uname -m)"
+          echo "::notice title=gatekeeper::$(spctl --status 2>&1 | head -1)"
           cat site/mac | sh
 
       - name: Check it is installed and answering

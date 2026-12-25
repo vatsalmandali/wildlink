@@ -31,7 +31,16 @@ Ports: TCP 47821 (chat, files, updates), UDP 47822 (discovery), TCP 47823 (updat
 
 ## Public download page
 
-`site/` is a one-page download site, served by Cloudflare at https://link.wildchildstudios.com/download (settings in `wrangler.jsonc`). Its buttons point at the newest GitHub release, so a new version needs no change there. After editing the page: `npx wrangler deploy`.
+`site/` is a one-page download site, served by Cloudflare at https://link.wildchildstudios.com/download (settings in `wrangler.jsonc`). It always installs the newest GitHub release, so a new version needs no change there. After editing the page: `npx wrangler deploy`.
+
+The page leads with a one-line install for each system, which is also the quickest way to put Wild Link on a computer:
+
+```
+irm https://link.wildchildstudios.com/win | iex          # Windows: Terminal or PowerShell
+curl -fsSL https://link.wildchildstudios.com/mac | sh    # Mac: Terminal
+```
+
+The lines run `site/win` and `site/mac`, which download the newest release, install it and open it. The builds aren't signed by a verified publisher, so the same files downloaded in a browser stop at "Windows protected your PC" or Apple's "could not verify"; a file fetched from a terminal isn't marked as an internet download, so those screens don't come up. Windows still asks the usual "allow this app to make changes" question. `.github/workflows/install-test.yml` runs the Mac line on GitHub's Macs whenever `site/mac` changes.
 
 ## Releasing a new version
 
@@ -62,7 +71,7 @@ The Mac app is `mac/main.swift` (a WKWebView window) around the Go service; see 
 
 - **Nobody shows up:** the network is probably set to *Public* in Windows. Set it to *Private*, or check that the firewall allows `WildLink.exe`.
 - **Works on cable but not Wi-Fi:** turn off "AP/client isolation" on the router, or use *Settings → Add someone by IP address*.
-- **SmartScreen / "unidentified developer":** the builds aren't code-signed. On Windows click *More info → Run anyway*; on a Mac right-click → *Open* (macOS 15: *System Settings → Privacy & Security → Open Anyway*). Updates installed by the agent don't show these prompts.
+- **SmartScreen / "Apple could not verify":** the builds aren't code-signed, so a browser download is stopped. Install with the one-line command on the download page instead. To open a file that's already downloaded: on Windows click *More info → Run anyway*; on a Mac click *Done*, then *System Settings → Privacy & Security → Open Anyway*. Updates installed by the agent don't show these prompts.
 - **A computer says "update once by hand":** it runs Wild Link 2.x, which has no update agent. Open the install link on it once.
 
 Traffic stays on the local network and isn't encrypted, so use Wild Link on a trusted office network. Updates are signed, so they can't be forged.
