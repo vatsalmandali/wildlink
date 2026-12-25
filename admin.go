@@ -548,6 +548,7 @@ func (a *App) handleGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	page, _ := uiFS.ReadFile("install.html")
+	page = stampAssets(page)
 	a.mu.Lock()
 	host := a.cfg.Name
 	a.mu.Unlock()

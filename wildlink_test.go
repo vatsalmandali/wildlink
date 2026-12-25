@@ -614,3 +614,28 @@ func TestResolveLocalStaysInFolder(t *testing.T) {
 		t.Error("unknown ref resolved")
 	}
 }
+
+// The app window's icon is the page's favicon, which Edge and Chrome keep by address:
+// the links must carry a suffix, and it must follow the picture.
+func TestPageStampsIconLinks(t *testing.T) {
+	page := string(stampAssets([]byte(`<link rel="icon" href="/icon.png"><img src="/w.png"><a href="/icon.pngx">`)))
+	for _, link := range []string{"/icon.png", "/w.png"} {
+		i := strings.Index(page, `"`+link+`?v=`)
+		if i < 0 {
+			t.Fatalf("%s has no suffix in %s", link, page)
+		}
+		if strings.Contains(page, `"`+link+`"`) {
+			t.Fatalf("%s is still linked without a suffix", link)
+		}
+	}
+	if !strings.Contains(page, `"/icon.pngx"`) {
+		t.Fatal("a link that only starts like the icon was changed")
+	}
+	raw, _ := uiFS.ReadFile("ui.html")
+	if n := strings.Count(string(stampAssets(raw)), `"/icon.png?v=`); n < 1 {
+		t.Fatal("the real page has no stamped favicon link")
+	}
+	if strings.Contains(string(stampAssets(raw)), `"/icon.png"`) || strings.Contains(string(stampAssets(raw)), `"/w.png"`) {
+		t.Fatal("the real page still has an icon link without a suffix")
+	}
+}

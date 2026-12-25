@@ -109,6 +109,7 @@ func startTray(a *App) {
 		if b, err := uiFS.ReadFile("wildlink.ico"); err == nil {
 			os.WriteFile(iconPath, b, 0o644)
 		}
+		go keepWindowIcon(iconPath) // the app window's taskbar icon, at full quality
 		hIcon, _, _ := pLoadImageW.Call(0, uintptr(unsafe.Pointer(syscall.StringToUTF16Ptr(iconPath))),
 			1 /*IMAGE_ICON*/, 0, 0, 0x00000010|0x00000040 /*LR_LOADFROMFILE|LR_DEFAULTSIZE*/)
 

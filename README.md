@@ -46,7 +46,7 @@ Requires Go 1.22+ (no other dependencies) and NSIS.
 
 ```
 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-H windowsgui -s -w" -o WildLink.exe .
-makensis -DVERSION=4.1.0 installer.nsi     # WildLink-Setup.exe
+makensis -DVERSION=4.1.1 installer.nsi     # WildLink-Setup.exe
 go test ./...
 ```
 

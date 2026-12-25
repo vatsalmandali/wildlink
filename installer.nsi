@@ -60,7 +60,24 @@ Section "Install"
   SetOutPath "$INSTDIR"
   Delete "$INSTDIR\WildLink.old*.exe"
   Delete "$INSTDIR\WildLink.new.exe"
+
+  ; A copy that is slow to exit still holds the program file, and a held file can't be
+  ; overwritten. Windows does let it be renamed, so move it aside (the next install
+  ; deletes it) and never carry on as if the new program had been written.
+  SetOverwrite try
+  ClearErrors
   File "WildLink.exe"
+  IfErrors 0 written
+    System::Call 'kernel32::GetTickCount()i.r0'
+    Rename "$INSTDIR\${EXE}" "$INSTDIR\WildLink.old-$0.exe"
+    ClearErrors
+    File "WildLink.exe"
+    IfErrors 0 written
+      MessageBox MB_ICONSTOP "Wild Link is still running and couldn't be replaced. Restart this computer and run the installer again." /SD IDOK
+      SetErrorLevel 2
+      Abort
+  written:
+  SetOverwrite on
   File "wildlink.ico"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 

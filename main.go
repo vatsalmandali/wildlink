@@ -12,6 +12,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"embed"
 	"encoding/hex"
 	"encoding/json"
@@ -37,7 +38,7 @@ import (
 var uiFS embed.FS
 
 // appVersion can be set at build time with -ldflags "-X main.appVersion=3.0.1".
-var appVersion = "4.1.0"
+var appVersion = "4.1.1"
 
 // defaultGiphyKey can be baked in at build time:
 //
@@ -1037,8 +1038,32 @@ func (a *App) handleUI(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
-	w.Write(b)
+	w.Write(stampAssets(b))
 }
+
+// stampAssets adds a suffix to the icon links in a page that changes whenever the
+// picture does. The app window's icon in the title bar and taskbar is the page's
+// favicon, and Edge and Chrome remember a favicon by its address: without the suffix
+// an updated icon never replaces the one they already have.
+func stampAssets(page []byte) []byte {
+	assetStampsOnce.Do(func() {
+		for link, file := range map[string]string{"/icon.png": "icon_192.png", "/w.png": "w_240.png"} {
+			b, _ := uiFS.ReadFile(file)
+			sum := sha256.Sum256(b)
+			assetStamps = append(assetStamps,
+				[]byte(`"`+link+`"`), []byte(`"`+link+`?v=`+hex.EncodeToString(sum[:4])+`"`))
+		}
+	})
+	for i := 0; i < len(assetStamps); i += 2 {
+		page = bytes.ReplaceAll(page, assetStamps[i], assetStamps[i+1])
+	}
+	return page
+}
+
+var (
+	assetStampsOnce sync.Once
+	assetStamps     [][]byte // pairs: the link as written, the link with its suffix
+)
 
 func (a *App) targets(to string) ([]Peer, error) {
 	if to == "all" {
