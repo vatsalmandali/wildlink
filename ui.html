@@ -145,10 +145,10 @@ aside{display:flex;flex-direction:column;min-height:0;min-width:0;border-radius:
 /* ---------- conversation: a solid sheet, with glass floating on it ---------- */
 main,#adminView{position:relative;min-width:0;min-height:0;background:var(--chat);border-radius:22px;overflow:hidden;overflow:clip;box-shadow:var(--shadow-panel)}
 main::before{content:"";position:absolute;top:0;left:0;right:0;height:92px;z-index:4;pointer-events:none;background:linear-gradient(var(--chat) 16%,var(--chat-0))}
-header{position:absolute;top:12px;left:14px;right:14px;z-index:5;display:grid;grid-template-columns:minmax(44px,1fr) auto minmax(44px,1fr);align-items:center;gap:10px;pointer-events:none}
+header{position:absolute;top:12px;left:14px;right:14px;z-index:5;display:grid;grid-template-columns:minmax(96px,1fr) auto minmax(96px,1fr);align-items:center;gap:10px;pointer-events:none}
 header > *{pointer-events:auto}
 #backBtn{grid-column:1;justify-self:start;display:none}
-#filesBtn{grid-column:3;justify-self:end}
+.hacts{grid-column:3;justify-self:end;display:flex;gap:8px}
 .hpill{grid-column:2;display:flex;align-items:center;gap:10px;height:48px;padding:0 20px 0 7px;border-radius:24px;min-width:0;max-width:100%;
   background:var(--float);box-shadow:var(--float-shadow);-webkit-backdrop-filter:blur(26px) saturate(180%);backdrop-filter:blur(26px) saturate(180%)}
 .hpill .tx{min-width:0}
@@ -565,7 +565,10 @@ button.item:hover,label.item:hover{background:var(--fill)}
       <span id="hAv"></span>
       <div class="tx"><div class="l1"><h1 id="hTitle">Everyone</h1><i class="live" id="hLive" role="img" aria-label="Online" title="Online" hidden></i></div><div class="sub" id="hSub"></div></div>
     </div>
-    <button class="ibtn float press" id="filesBtn" title="Shared files" aria-label="Shared files" aria-expanded="false"></button>
+    <div class="hacts">
+      <button class="ibtn float press" id="filesBtn" title="Shared files" aria-label="Shared files" aria-expanded="false"></button>
+      <button class="ibtn float press" id="chatMore" title="More" aria-label="More for this chat" aria-haspopup="menu"></button>
+    </div>
   </header>
   <div class="banner warn" id="banner" role="status" hidden><span class="spin"></span>Reconnecting…</div>
   <div class="banner" id="updBanner" role="status" hidden><span class="spin"></span><span id="updBannerText">Updating Wild Link…</span></div>
@@ -792,6 +795,7 @@ function jumbo(t){ t=(t||'').trim(); if (!graphemes || !EMOJI_ONLY || !t || t.le
 
 /* What this version brought. Shown once after Wild Link updates itself. */
 const NEWS = { lead:'Wild Link updated itself. Here’s what changed.', items:[
+  {icon:'trash', t:'Clear a chat', d:'Empty a whole conversation in one go: press ••• at the top of a chat, or right-click it in the list. It only clears your computer; other people keep their copy.'},
   {icon:'react', t:'React to messages', d:'Point at a message and pick an emoji, or right-click it. Everyone in the chat sees it under the message. Tap the same one again to take it back.'},
   {icon:'smile', t:'A proper emoji picker', d:'Every emoji, with search, sits beside stickers and GIFs. On Windows they now have the same glossy look as on a phone, and a message of only emoji is shown large.'},
   {icon:'image', t:'GIF search for everyone', d:'Trending GIFs and GIF search now work on every computer. Nobody has to set anything up.'},
@@ -830,7 +834,7 @@ function paintIcons(){
   $('settingsBtn').innerHTML=icon('gear',17); $('adminBtn').innerHTML=icon('shield',17); $('searchIc').innerHTML=icon('search',15,2);
   $('attach').innerHTML=icon('plus',18,2.2); $('pickerBtn').innerHTML=icon('smile',20); $('send').innerHTML=icon('send',17,2.6);
   $('pickMedia').innerHTML=icon('image',17)+'<span>Photos & videos</span>'; $('pickFiles').innerHTML=icon('file',17)+'<span>Files</span>';
-  $('filesBtn').innerHTML=icon('folder',19); $('drawerClose').innerHTML=icon('x',16,2); $('pClose').innerHTML=icon('x',15,2);
+  $('filesBtn').innerHTML=icon('folder',19); $('chatMore').innerHTML=icon('dots',19); $('drawerClose').innerHTML=icon('x',16,2); $('pClose').innerHTML=icon('x',15,2);
   $('pCam').innerHTML=icon('camera',15,1.9); $('backBtn').innerHTML=icon('chevL',21,2.2); $('adminClose').innerHTML=icon('chevL',19,2.2);
   $('jump').innerHTML=icon('chevD',19,2.3); $('dropIc').innerHTML=icon('up',28,2); $('meGo').innerHTML=icon('chevR',14,2.2);
   $('chev1').innerHTML=icon('chevR',13,2); $('chev2').innerHTML=icon('chevR',13,2);
@@ -957,7 +961,7 @@ function renderList(){
     if (live){ const d=document.createElement('i'); d.className='live'; d.title='Online'; d.setAttribute('role','img'); d.setAttribute('aria-label','Online'); tx.querySelector('.n').after(d); }
     tx.querySelector('.p').textContent=preview(last)||sub||'';
     if (un){ const u=document.createElement('span'); u.className='badge tnum'; u.textContent=un>99?'99+':un; tx.querySelector('.l2').append(u); }
-    b.append(tx); b.onclick=()=>openConv(id); return b; };
+    b.append(tx); b.onclick=()=>openConv(id); b.oncontextmenu=e=>{ e.preventDefault(); chatMenu(id, null, e); }; return b; };
   const n=Object.values(S.peers).filter(p=>p.online).length;
   const showAll=!f || 'everyone'.includes(f);
   if (showAll) list.append(mk('all','Everyone',allAv(44), n? `${n} online` : 'Nobody online yet'));
@@ -1163,6 +1167,22 @@ function messageMenu(m, mine, anchor, at){
   if (mine) items.push({label:m.pending?'Don’t send':'Delete for everyone', icon:'trash', danger:true, fn:()=>del(m.id,'all')});
   showMenu(items, anchor, at);
 }
+/* Clear chat: empties one conversation on this computer only */
+const convName=id=>id==='all'?'Everyone':(peerOf(id)?.name||'this person');
+function chatMenu(id, anchor, at){
+  showMenu([{label:'Clear chat', icon:'trash', danger:true, fn:()=>clearChat(id)}], anchor, at);
+}
+async function clearChat(id){
+  if (!S.msgs.some(m=>convOf(m)===id)){ toast('This chat is already empty'); return; }
+  const who=convName(id);
+  const yes=await ask({title: id==='all' ? 'Clear the Everyone chat?' : `Clear the chat with ${who}?`,
+    body: `Every message in this chat is removed from this computer. ${id==='all'?'Everyone else keeps':who+' keeps'} their copy, and files you received stay in your WildLink Files folder.`,
+    ok:'Clear chat', danger:true});
+  if (!yes) return;
+  try { const r=await (await api('/api/clear',{conv:id})).json();
+    toast(r.kept ? (r.kept===1?'Chat cleared. One message is still on its way, so it stays.':`Chat cleared. ${r.kept} messages are still on their way, so they stay.`) : 'Chat cleared'); }
+  catch(e){ toast(e.message); }
+}
 async function del(id, scope){ try { await api('/api/delete',{id,scope}); } catch(e){ toast(e.message); } }
 function closeAttach(){ setOpen($('attachMenu'),false); $('attach').classList.remove('on'); $('attach').setAttribute('aria-expanded','false'); }
 function closeMenus(){ closeMenu(); closeAttach(); closePicker(); }
@@ -1215,6 +1235,7 @@ function renderDrawer(){
 }
 function setDrawer(on){ setOpen($('drawer'),on); $('filesBtn').classList.toggle('on',on); $('filesBtn').setAttribute('aria-expanded',on); if (on) renderDrawer(); }
 $('filesBtn').onclick=()=>setDrawer(!isOpen($('drawer')));
+$('chatMore').onclick=e=>{ e.stopPropagation(); chatMenu(S.cur, $('chatMore')); };
 $('drawerClose').onclick=()=>setDrawer(false);
 
 /* ---------- server events ---------- */
@@ -1267,6 +1288,12 @@ function connect(){
         if (c===S.cur){ const b=$('msgs'), top=b.scrollTop, was=stick; renderMsgs(); if (!was){ b.scrollTop=top; onScroll(); } }
         renderList();
       }
+    } else if (ev.type==='cleared'){
+      const keep=new Set(ev.kept||[]);
+      S.msgs=S.msgs.filter(m=>convOf(m)!==ev.conv || keep.has(m.id));
+      delete S.unread[ev.conv];
+      if (ev.conv===S.cur){ S.below=0; renderMsgs(); onScroll(); renderDrawer(); }
+      renderList();
     } else if (ev.type==='delivered' || ev.type==='failed'){
       const m=S.msgs.find(x=>x.id===ev.id);
       if (m){

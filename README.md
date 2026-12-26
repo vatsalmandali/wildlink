@@ -5,6 +5,7 @@ Wild Link is an office messenger and file-transfer app for Windows and Mac compu
 ## What it does
 
 - **Chat** with everyone at once or one person privately, with stickers, GIFs and message deletion (for me / for everyone).
+- **Clear chat**: ••• at the top of a chat (or a right-click on it in the list) empties that whole conversation on this computer only. The messages are taken out of the saved history file as well, other people keep their copy, and received files stay in the WildLink Files folder. A message still waiting for someone who is offline stays until it is delivered.
 - **Reactions and emoji**: point at a message (or right-click it) and pick an emoji; everyone in that chat sees it under the message, and picking the same one again takes it back. One reaction per person per message. A full emoji picker with search sits beside stickers and GIFs. On Windows the emoji are drawn with a bundled glossy emoji font (Google's Noto), close to the look of a Mac, which uses Apple's own.
 - **GIF search for everyone**: nobody needs a GIPHY key. Every copy asks the landing page, which keeps the one key (see "GIF search" below).
 - **Nobody has to be online**: a message or file for someone whose Wild Link is closed waits on the sender's computer (`outbox.json`) and is delivered by itself, in order, as soon as that person is heard on the network again, including after the sender restarts. It shows "Will be delivered when … is online" until then, and is given up on after 30 days.

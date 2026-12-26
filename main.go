@@ -38,7 +38,7 @@ import (
 var uiFS embed.FS
 
 // appVersion can be set at build time with -ldflags "-X main.appVersion=3.0.1".
-var appVersion = "4.1.4"
+var appVersion = "4.1.5"
 
 // defaultGiphyKey can be baked in at build time, for a build that can't use the
 // landing page's GIF search (see gifs.go):
@@ -322,6 +322,7 @@ func (a *App) routes() *http.ServeMux {
 	mux.HandleFunc("/api/profile", localOnly(a.handleProfile))
 	mux.HandleFunc("/api/avatar", localOnly(a.handleAvatarSet))
 	mux.HandleFunc("/api/delete", localOnly(a.handleDelete))
+	mux.HandleFunc("/api/clear", localOnly(a.handleClear))
 	mux.HandleFunc("/api/react", localOnly(a.handleReact))
 	mux.HandleFunc("/emoji.json", localOnly(handleEmojiList))
 	mux.HandleFunc("/emoji.ttf", localOnly(handleEmojiFont))
@@ -1014,6 +1015,11 @@ func (a *App) loadHistory() {
 }
 
 func (a *App) appendHistory(m Message) {
+	histMu.Lock() // clear.go rewrites this file; never write while it does
+	defer histMu.Unlock()
+	if (m.Kind == "" && histCleared[m.ID]) || (m.Kind != "" && histCleared[m.Ref]) {
+		return // its chat was cleared a moment ago
+	}
 	f, err := os.OpenFile(filepath.Join(a.dataDir, "history.jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
 		return
