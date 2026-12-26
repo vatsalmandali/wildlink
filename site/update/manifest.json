@@ -1,23 +1,23 @@
 {
   "app": "WildLink",
-  "version": "4.1.4",
-  "notes": "React to messages, a full emoji picker, and GIF search for everyone",
-  "published": 1798195499,
+  "version": "4.1.5",
+  "notes": "Clear a whole chat from your computer in one go",
+  "published": 1798278186,
   "files": {
     "mac": {
       "name": "WildLink-mac.zip",
-      "size": 6843236,
-      "sha256": "0ef9dbf4c2aa7fe0dd9720941d03c81b4a175ec31ccbfa9ffd45b4635fa9475c"
+      "size": 6860241,
+      "sha256": "b548f30bdb031f300bf523f6ea5d729317047cf676557a01d9f908901b4d8aa9"
     },
     "setup": {
       "name": "WildLink-Setup.exe",
-      "size": 38053468,
-      "sha256": "ae9391db5a8f6a9914718d2f3b732e6e07ded88d0b19aa56eaadb69984586091"
+      "size": 38058384,
+      "sha256": "5a159e3d45a5d4391c7143a55eed65665798b15ecf6a84cbc6f6cfa695bda13d"
     },
     "windows": {
       "name": "WildLink.exe",
-      "size": 43589120,
-      "sha256": "12259cdac7636ec275cf5547865f281b979f28f0a2e8c3eda94a776139efa4aa"
+      "size": 43613184,
+      "sha256": "86b011fe0c25c501213d08e596f20f3dee4ab872f44c5cb1da8371aa34185baf"
     }
   }
 }
