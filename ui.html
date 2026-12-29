@@ -254,6 +254,9 @@ img.sticker{width:132px;height:132px;object-fit:contain;display:block}
 
 .intro{margin:auto;max-width:360px;text-align:center;color:var(--sub);padding:40px 20px;font-size:13.5px;line-height:1.55}
 .intro .av{margin:0 auto 16px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),0 14px 30px -14px rgba(0,0,0,.4)}
+main.nochat .hpill,main.nochat .hacts,main.nochat .composer,main.nochat #jump{visibility:hidden}
+main.nochat::before{display:none}
+.intro .mark{display:grid;place-items:center;width:64px;height:64px;margin:0 auto 16px;border-radius:50%;background:var(--fill);color:var(--faint)}
 .intro strong{display:block;color:var(--text);font-family:var(--display);font-size:21px;font-weight:700;margin-bottom:5px;letter-spacing:-.028em}
 #jump{position:absolute;right:20px;bottom:calc(var(--ch,80px) - 4px);z-index:6;width:38px;height:38px;border-radius:50%;background:var(--float);
   color:var(--accent-text);display:grid;place-items:center;box-shadow:var(--float-shadow);-webkit-backdrop-filter:blur(26px) saturate(180%);backdrop-filter:blur(26px) saturate(180%);
@@ -540,7 +543,7 @@ button.item:hover,label.item:hover{background:var(--fill)}
 </style>
 </head>
 <body>
-<div id="app" data-pane="chat">
+<div id="app" data-pane="list">
 <aside>
   <div class="top">
     <h2>Chats</h2>
@@ -558,7 +561,7 @@ button.item:hover,label.item:hover{background:var(--fill)}
   </div>
 </aside>
 
-<main id="main">
+<main id="main" class="nochat">
   <header>
     <button class="ibtn float press" id="backBtn" aria-label="Back to conversations"></button>
     <div class="hpill">
@@ -774,7 +777,9 @@ button.item:hover,label.item:hover{background:var(--fill)}
 
 <script>
 const $ = id => document.getElementById(id);
-const S = { me:null, peers:{}, msgs:[], cur:'all', unread:{}, stickers:[], stickerLabels:{}, loadedVersion:null, view:'chat',
+/* After an update the window reloads itself: go back to the chat that was open. Any other time it opens with none. */
+const resumeChat=(()=>{ try{ const c=sessionStorage.getItem('wl-resume'); sessionStorage.removeItem('wl-resume'); return c||null; }catch{ return null; } })();
+const S = { me:null, peers:{}, msgs:[], cur:resumeChat, unread:{}, stickers:[], stickerLabels:{}, loadedVersion:null, view:'chat',
   admin:null, cred:null, filter:'', showOther:false, below:0, ready:false };
 const IMG=['jpg','jpeg','png','gif','webp','bmp','avif','jfif'], VID=['mp4','webm','mov','m4v','ogv'];
 let audioCtx, stick=true, ctx={};
@@ -795,6 +800,7 @@ function jumbo(t){ t=(t||'').trim(); if (!graphemes || !EMOJI_ONLY || !t || t.le
 
 /* What this version brought. Shown once after Wild Link updates itself. */
 const NEWS = { lead:'Wild Link updated itself. Here’s what changed.', items:[
+  {icon:'bubble', t:'Opens with no chat selected', d:'Wild Link now opens on your list of chats instead of jumping into Everyone. Press Esc to leave the chat you’re in.'},
   {icon:'trash', t:'Clear a chat', d:'Empty a whole conversation in one go: press ••• at the top of a chat, or right-click it in the list. It only clears your computer; other people keep their copy.'},
   {icon:'react', t:'React to messages', d:'Point at a message and pick an emoji, or right-click it. Everyone in the chat sees it under the message. Tap the same one again to take it back.'},
   {icon:'smile', t:'A proper emoji picker', d:'Every emoji, with search, sits beside stickers and GIFs. On Windows they now have the same glossy look as on a phone, and a message of only emoji is shown large.'},
@@ -805,6 +811,7 @@ const NEWS = { lead:'Wild Link updated itself. Here’s what changed.', items:[
 const P = {
   gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.65 8.6a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.56 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/>',
   search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  bubble:'<path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3.5 20.5 5 15.6A8.5 8.5 0 1 1 21 11.5z"/>',
   plus:'<path d="M12 5v14M5 12h14"/>', send:'<path d="M12 19V5"/><path d="m5.5 11.5 6.5-6.5 6.5 6.5"/>',
   react:'<path d="M20.6 12.6A8.6 8.6 0 1 1 11.4 3.4"/><path d="M8.5 14.5s1.3 1.8 3.5 1.8 3.5-1.8 3.5-1.8"/><circle cx="9" cy="10" r=".9" fill="currentColor"/><circle cx="15" cy="10" r=".9" fill="currentColor"/><path d="M18.5 2.5v6M15.5 5.5h6"/>',
   smile:'<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5s1.3 1.8 3.5 1.8 3.5-1.8 3.5-1.8"/><circle cx="9" cy="10" r=".9" fill="currentColor"/><circle cx="15" cy="10" r=".9" fill="currentColor"/>',
@@ -982,6 +989,8 @@ function renderList(){
 }
 function renderHeader(){
   const note=$('note'); let a;
+  $('main').classList.toggle('nochat', !S.cur);
+  if (!S.cur){ note.hidden=true; return; }   // no chat open
   if (S.cur==='all'){
     a=allAv(34); $('hTitle').textContent='Everyone';
     const n=Object.values(S.peers).filter(p=>p.online).length;
@@ -1006,6 +1015,11 @@ function renderHeader(){
 const toBottom=()=>{ const b=$('msgs'); b.scrollTop=b.scrollHeight; };
 function renderMsgs(){
   const box=$('msgs'); box.innerHTML=''; ctx={};
+  if (!S.cur){
+    const i=document.createElement('div'); i.className='intro'; i.id='intro';
+    i.innerHTML=`<span class="mark">${icon('bubble',28,1.7)}</span><strong>No chat open</strong>Pick a chat to start messaging.`;
+    box.append(i); stick=true; S.below=0; onScroll(); return;
+  }
   const msgs=S.msgs.filter(m=>convOf(m)===S.cur);
   if (!msgs.length){
     const i=document.createElement('div'); i.className='intro'; i.id='intro';
@@ -1200,6 +1214,14 @@ function openConv(id){
   delete S.unread[id]; renderList(); renderHeader(); renderMsgs();
   if (matchMedia('(min-width:721px)').matches || true) $('input').focus({preventScroll:true});
 }
+/* leave the chat: nothing is selected until one is picked again */
+function closeConv(){
+  if (!S.cur) return;
+  closeMenus(); setDrawer(false); S.cur=null;
+  if (matchMedia('(max-width:720px)').matches) $('app').dataset.pane='list';
+  renderList(); renderHeader(); renderMsgs();
+  document.activeElement?.blur?.();
+}
 function onScroll(){
   const b=$('msgs'); stick=b.scrollHeight-b.scrollTop-b.clientHeight<70;
   $('main').classList.toggle('scrolled', b.scrollTop>2);
@@ -1211,6 +1233,7 @@ function onScroll(){
 $('msgs').addEventListener('scroll',onScroll,{passive:true});
 $('jump').onclick=()=>{ const b=$('msgs'); b.scrollTo({top:b.scrollHeight, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'}); };
 $('backBtn').onclick=()=>{ $('app').dataset.pane='list'; };
+if (S.cur) $('app').dataset.pane='chat';   // back in a chat after reloading for an update
 new ResizeObserver(()=>{ $('main').style.setProperty('--ch', $('composer').offsetHeight+'px'); if (stick) toBottom(); }).observe($('composer'));
 
 /* shared files drawer */
@@ -1235,7 +1258,7 @@ function renderDrawer(){
 }
 function setDrawer(on){ setOpen($('drawer'),on); $('filesBtn').classList.toggle('on',on); $('filesBtn').setAttribute('aria-expanded',on); if (on) renderDrawer(); }
 $('filesBtn').onclick=()=>setDrawer(!isOpen($('drawer')));
-$('chatMore').onclick=e=>{ e.stopPropagation(); chatMenu(S.cur, $('chatMore')); };
+$('chatMore').onclick=e=>{ e.stopPropagation(); if (S.cur) chatMenu(S.cur, $('chatMore')); };
 $('drawerClose').onclick=()=>setDrawer(false);
 
 /* ---------- server events ---------- */
@@ -1247,7 +1270,7 @@ function connect(){
   es.onmessage=e=>{
     let ev; try { ev=JSON.parse(e.data); } catch { return; }
     if (ev.type==='me'){
-      if (S.loadedVersion && ev.version!==S.loadedVersion){ location.reload(); return; }   // updated underneath us
+      if (S.loadedVersion && ev.version!==S.loadedVersion){ try{ if (S.cur) sessionStorage.setItem('wl-resume',S.cur); }catch{} location.reload(); return; }   // updated underneath us
       S.loadedVersion=ev.version; S.me=ev;
       renderMe();
       $('startupText').textContent = ev.os==='darwin' ? 'Open at login' : 'Start with Windows';
@@ -1363,7 +1386,7 @@ function showTransfer(t){
 /* ---------- sending ---------- */
 let sendChain=Promise.resolve();
 function sendText(){
-  const t=$('input').value; if (!t.trim() || $('attach').disabled) return;
+  const t=$('input').value; if (!S.cur || !t.trim() || $('attach').disabled) return;
   const to=S.cur;
   $('input').value=''; store.set('wl-draft-'+to,''); autosize(); stick=true; $('input').focus({preventScroll:true});
   // one at a time, in the order they were typed
@@ -1384,6 +1407,7 @@ function upload(f, to){
 }
 let queue=Promise.resolve();
 function sendFiles(files){
+  if (!S.cur){ toast('Open a chat first, then drop the files into it.'); return; }
   if ($('attach').disabled){ toast('Nobody to send to right now.'); return; }
   const to=S.cur;
   files.forEach(f=>{
@@ -1391,7 +1415,7 @@ function sendFiles(files){
     queue=queue.then(()=>upload(f,to).catch(e=>toast(e.message))); });
 }
 async function pick(media){
-  closeAttach();
+  closeAttach(); if (!S.cur) return;
   if (!S.me?.canPick){ $(media?'media':'file').click(); return; }
   const to=S.cur;
   try {
@@ -1428,8 +1452,8 @@ async function loadMine(kind){
   items.forEach(it=>grid.append(cell(`/collection/${kind}/${encodeURIComponent(it.name)}`, it.name,
     ()=>pickCollection(kind,it.name), async()=>{ await api('/api/collection/remove',{kind,name:it.name}).catch(e=>toast(e.message)); loadMine(kind); })));
 }
-async function pickSticker(id){ closePicker(); try { await api('/api/sendsticker',{to:S.cur,id}); stick=true; } catch(e){ toast(e.message); } }
-async function pickCollection(kind,name){ closePicker(); try { await api('/api/collection/send',{to:S.cur,kind,name}); stick=true; } catch(e){ toast(e.message); } }
+async function pickSticker(id){ closePicker(); if (!S.cur) return; try { await api('/api/sendsticker',{to:S.cur,id}); stick=true; } catch(e){ toast(e.message); } }
+async function pickCollection(kind,name){ closePicker(); if (!S.cur) return; try { await api('/api/collection/send',{to:S.cur,kind,name}); stick=true; } catch(e){ toast(e.message); } }
 async function saveTo(kind, savedAs, done){ try { await api('/api/collection/save',{kind,savedAs}); toast(done); if(isOpen($('picker'))) loadMine(kind); } catch(e){ toast(e.message); } }
 async function addToCollection(kind, files){
   for (const f of files){ try { await api(`/api/collection/add?kind=${kind}&name=${encodeURIComponent(f.name)}`, null, f); } catch(e){ toast(e.message); } }
@@ -1455,6 +1479,7 @@ async function searchGifs(){
 }
 async function pickGiphy(url, title){
   closePicker(); toast('Sending GIF…');
+  if (!S.cur) return;
   try { await api('/api/sendurl',{to:S.cur,url,title:(title||'GIF').replace(/\s+GIF\b.*$/i,'')}); stick=true; } catch(e){ toast(e.message); }
 }
 /* ---------- emoji ---------- */
@@ -1800,7 +1825,7 @@ $('pubFile').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; i
 /* ---------- wiring ---------- */
 $('send').onclick=sendText;
 $('input').addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){ e.preventDefault(); sendText(); }});
-$('input').addEventListener('input',()=>{ autosize(); store.set('wl-draft-'+S.cur, $('input').value); });
+$('input').addEventListener('input',()=>{ autosize(); if (S.cur) store.set('wl-draft-'+S.cur, $('input').value); });
 $('input').addEventListener('paste',e=>{
   const files=[...(e.clipboardData?.files||[])]; if(!files.length) return;
   e.preventDefault();
@@ -1826,7 +1851,7 @@ $('addSticker').onclick=()=>$('stickerFile').click(); $('addGif').onclick=()=>$(
 $('stickerFile').onchange=e=>{ addToCollection('stickers',[...e.target.files]); e.target.value=''; };
 $('gifFile').onchange=e=>{ addToCollection('gifs',[...e.target.files]); e.target.value=''; };
 $('search').addEventListener('input',e=>{ S.filter=e.target.value.trim(); renderList(); });
-$('search').addEventListener('keydown',e=>{ if(e.key==='Escape'){ e.stopPropagation(); if ($('search').value){ $('search').value=''; S.filter=''; renderList(); } else $('input').focus(); }
+$('search').addEventListener('keydown',e=>{ if(e.key==='Escape'){ e.stopPropagation(); if ($('search').value){ $('search').value=''; S.filter=''; renderList(); } else if (S.cur) $('input').focus(); else $('search').blur(); }
   else if(e.key==='Enter'){ const first=$('list').querySelector('.row'); if(first){ first.click(); $('search').value=''; S.filter=''; renderList(); } } });
 $('vClose').onclick=e=>{ e.stopPropagation(); closeSheet('viewer'); };
 document.addEventListener('keydown',e=>{
@@ -1837,12 +1862,13 @@ document.addEventListener('keydown',e=>{
   const open=[...document.querySelectorAll('.overlay.show')].pop();
   if (open){ if (open.dataset.lock==='1') return; if (open.id==='newsDlg') closeNews(); else closeSheet(open.id); return; }
   if (isOpen($('menu'))||isOpen($('attachMenu'))||isOpen($('picker'))){ closeMenus(); return; }
-  if (isOpen($('drawer'))) setDrawer(false);
+  if (isOpen($('drawer'))){ setDrawer(false); return; }
+  if (S.view==='chat' && S.cur) closeConv();   // Esc leaves the chat
 });
 document.addEventListener('mousedown',e=>{ if(isOpen($('picker')) && !$('picker').contains(e.target) && !$('pickerBtn').contains(e.target)) closePicker(); });
 const main=$('main'); let dragDepth=0;
 const hasFiles=e=>[...(e.dataTransfer?.types||[])].includes('Files');
-main.addEventListener('dragenter',e=>{ if(!hasFiles(e)) return; e.preventDefault(); dragDepth++; main.classList.add('dragging'); });
+main.addEventListener('dragenter',e=>{ if(!hasFiles(e) || !S.cur) return; e.preventDefault(); dragDepth++; main.classList.add('dragging'); });
 main.addEventListener('dragleave',e=>{ if(!hasFiles(e)) return; if(--dragDepth<=0){ dragDepth=0; main.classList.remove('dragging'); }});
 main.addEventListener('dragover',e=>{ if(hasFiles(e)){ e.preventDefault(); e.dataTransfer.dropEffect='copy'; } });
 main.addEventListener('drop',e=>{ if(!hasFiles(e)) return; e.preventDefault(); dragDepth=0; main.classList.remove('dragging'); if(e.dataTransfer.files.length) sendFiles([...e.dataTransfer.files]); });
