@@ -14,7 +14,10 @@ import (
 // they keep at 16 or 32 pixels and stretch, so on the taskbar it comes out soft.
 // Windows lets a program hand any window an icon, so ours gets the real one from the
 // .ico, at the size its screen wants. The browser puts its own back whenever the page
-// loads, which is why this keeps watching instead of doing it once.
+// loads and every time the title changes, which is why this keeps watching instead of
+// doing it once. The title changes with every unread message ("(3) Wild Link"), so the
+// window has to be recognised with a count in front as well: when it was not, the
+// taskbar went back to the soft icon for as long as anything was unread.
 
 var (
 	pEnumWindows         = user32.NewProc("EnumWindows")
@@ -25,10 +28,35 @@ var (
 	pGetDpiForWindow     = user32.NewProc("GetDpiForWindow") // Windows 10 1607 and later
 )
 
-const (
-	appWindowTitle = "Wild Link"        // the page's <title>: an app window shows only that
-	appWindowClass = "Chrome_WidgetWin" // Edge and Chrome top-level windows
-)
+const appWindowClass = "Chrome_WidgetWin" // Edge and Chrome top-level windows
+
+// appWindowTitle is the page's <title>: an app window shows only that. (A variable so a
+// test build can watch a window of its own and leave the real one alone.)
+var appWindowTitle = "Wild Link"
+
+// isAppWindowTitle reports whether a window title is ours: the bare title, or the title
+// with the unread count the page puts in front, "(3) Wild Link" or "(99+) Wild Link".
+// A browser tab that merely mentions Wild Link does not match: an ordinary browser
+// window ends its title with the browser's name.
+func isAppWindowTitle(t string) bool {
+	if t == appWindowTitle {
+		return true
+	}
+	count, ok := strings.CutSuffix(t, ") "+appWindowTitle)
+	if !ok || !strings.HasPrefix(count, "(") {
+		return false
+	}
+	digits := strings.TrimSuffix(count[1:], "+")
+	if digits == "" || len(digits) > 6 {
+		return false
+	}
+	for _, c := range digits {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
+}
 
 func keepWindowIcon(iconPath string) {
 	defer func() {
@@ -60,7 +88,7 @@ func keepWindowIcon(iconPath string) {
 	}
 	each := syscall.NewCallback(func(hwnd, _ uintptr) uintptr {
 		if v, _, _ := pIsWindowVisible.Call(hwnd); v != 0 &&
-			text(pGetWindowTextW, hwnd) == appWindowTitle &&
+			isAppWindowTitle(text(pGetWindowTextW, hwnd)) &&
 			strings.HasPrefix(text(pGetClassNameW, hwnd), appWindowClass) {
 			found = append(found, hwnd)
 		}
@@ -86,6 +114,6 @@ func keepWindowIcon(iconPath string) {
 				}
 			}
 		}
-		time.Sleep(1500 * time.Millisecond)
+		time.Sleep(300 * time.Millisecond) // short: the browser's icon is back after every new message
 	}
 }
