@@ -1,23 +1,23 @@
 {
   "app": "WildLink",
-  "version": "4.1.8",
-  "notes": "Show in folder now opens in front with the file selected",
-  "published": 1798541532,
+  "version": "4.1.9",
+  "notes": "See when a message is seen, and an unread count on the taskbar",
+  "published": 1798549892,
   "files": {
     "mac": {
       "name": "WildLink-mac.zip",
-      "size": 6861916,
-      "sha256": "565a1e6d54dab61da11827c6aaea26d3ea63c9542f3027218f5bf6de1ced3d22"
+      "size": 6881064,
+      "sha256": "f8f6826296bd35cf8d613f9c5f9c0127807a657f42ff8362093f50ceb438e929"
     },
     "setup": {
       "name": "WildLink-Setup.exe",
-      "size": 38060953,
-      "sha256": "eb7ebdb5570a4171ec664eb3b214203d146f3d8fb23299831faf7fc6df6ef6a8"
+      "size": 38078768,
+      "sha256": "b56d916c5c35efc0707cc2ba226b0c656ddf43ba8e4c29219ff3b8039cdaa514"
     },
     "windows": {
       "name": "WildLink.exe",
-      "size": 43631616,
-      "sha256": "d111f81844cc9a9b6b85c4045324f57441d1a40c30a2536a6ee022c265d68dc3"
+      "size": 43666944,
+      "sha256": "8c078ef4b08e6ed5267ed6216d62bcb0daccac354c1b7be33f45b849869d80eb"
     }
   }
 }
