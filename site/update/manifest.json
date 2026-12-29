@@ -1,23 +1,23 @@
 {
   "app": "WildLink",
-  "version": "4.1.7",
-  "notes": "The taskbar icon stays sharp when messages are unread",
-  "published": 1798528847,
+  "version": "4.1.8",
+  "notes": "Show in folder now opens in front with the file selected",
+  "published": 1798541532,
   "files": {
     "mac": {
       "name": "WildLink-mac.zip",
-      "size": 6861859,
-      "sha256": "f3faba69b9f8ea4994eacd83752549c7ceaee01972163a353b7a0e2c3d2b2a62"
+      "size": 6861916,
+      "sha256": "565a1e6d54dab61da11827c6aaea26d3ea63c9542f3027218f5bf6de1ced3d22"
     },
     "setup": {
       "name": "WildLink-Setup.exe",
-      "size": 38058233,
-      "sha256": "9e00e8aad871b94e6aa99de98085cc047974a180fc7f9b9d993c50824ee58b13"
+      "size": 38060953,
+      "sha256": "eb7ebdb5570a4171ec664eb3b214203d146f3d8fb23299831faf7fc6df6ef6a8"
     },
     "windows": {
       "name": "WildLink.exe",
-      "size": 43617280,
-      "sha256": "94d38bd5d0b0a5018e5b9eaeeb2098f4538edad5eb77d2d7b29a2c3bc316fa0d"
+      "size": 43631616,
+      "sha256": "d111f81844cc9a9b6b85c4045324f57441d1a40c30a2536a6ee022c265d68dc3"
     }
   }
 }
