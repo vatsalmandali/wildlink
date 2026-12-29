@@ -270,6 +270,10 @@ main.nochat::before{display:none}
 .composer > *{pointer-events:auto}
 .dstat{font-size:11.5px;line-height:1.3;color:var(--faint);margin:1px 4px 4px}
 .dstat.bad{color:var(--red)}
+.rcpt{font-size:11.5px;line-height:1.3;color:var(--faint);margin:1px 4px 4px}   /* under my newest message: Delivered, then Seen */
+.rcpt b{font-weight:620;color:var(--sub)}
+.rcpt.in{animation:rcptIn .24s cubic-bezier(.2,.8,.2,1)}
+@keyframes rcptIn{from{opacity:0;transform:translateY(-3px)}}
 .dstat:not(.bad):has(~ .dstat:not(.bad)){display:none}   /* a run of waiting messages says so once, under the last */
 .note{font-size:12.5px;color:var(--sub);padding:0 10px 9px;text-align:center}
 #transfers{display:flex;flex-direction:column;gap:7px}
@@ -800,6 +804,8 @@ function jumbo(t){ t=(t||'').trim(); if (!graphemes || !EMOJI_ONLY || !t || t.le
 
 /* What this version brought. Shown once after Wild Link updates itself. */
 const NEWS = { lead:'Wild Link updated itself. Here’s what changed.', items:[
+  {icon:'eye', t:'See when your message is seen', d:'Under your newest message to someone it now says Delivered, and then Seen with the time once they have opened the chat. Everyone has no receipts.'},
+  {icon:'bubble', t:'Unread count on the taskbar', d:'The Wild Link icon on the taskbar shows how many messages you haven’t read. Unread chats are also remembered when you close the window or restart.'},
   {icon:'folder', t:'Show in folder always shows up', d:'The folder now opens in front of Wild Link with the file selected, instead of sometimes opening behind it. Files that an older version left hidden in WildLink Files are visible again.'},
   {icon:'check', t:'Sharp taskbar icon, always', d:'The icon on the Windows taskbar went blurry whenever you had unread messages. It now stays sharp.'},
   {icon:'bubble', t:'Opens with no chat selected', d:'Wild Link now opens on your list of chats instead of jumping into Everyone. Press Esc to leave the chat you’re in.'},
@@ -1032,6 +1038,7 @@ function renderMsgs(){
       : `<strong>${esc(p.name)}</strong>Only the two of you see this conversation. Drop in photos, videos or files of any size.`);
     box.append(i);
   } else msgs.forEach(m=>appendMsg(m,false));
+  paintReceipt(false);
   stick=true; S.below=0; toBottom(); onScroll(); renderDrawer();
 }
 function appendMsg(m, animate){
@@ -1090,6 +1097,37 @@ function paintReacts(m, animate, line){
   if (stick) toBottom();
 }
 async function react(id, emoji){ try { await api('/api/react',{id,emoji}); } catch(e){ toast(e.message); } }
+// Receipts, in a chat with one person: "Seen" with the time under the newest message of
+// mine they have looked at, and "Delivered" under my newest message while it is the last
+// thing said and hasn't been looked at yet. Nothing in Everyone.
+const seenWhen=ts=>{ const d=new Date(ts), t=new Date();
+  return d.toDateString()===t.toDateString() ? fmtTime(ts) : d.toLocaleDateString([], {day:'numeric', month:'short'})+', '+fmtTime(ts); };
+function paintReceipt(animate){
+  const want=[];
+  if (S.cur && S.cur!=='all'){
+    const msgs=S.msgs.filter(x=>convOf(x)===S.cur && !x.deleted), mine=m=>m.from===S.me?.id;
+    const seen=msgs.findLast(m=>mine(m) && m.seen), last=msgs[msgs.length-1];
+    if (seen) want.push(seen);
+    if (last && mine(last) && !last.seen && !last.pending && !last.failed) want.push(last);
+  }
+  const key=want.map(m=>m.id+':'+(m.seen||0)).join(' '), box=$('msgs');
+  if ((box.dataset.rcpt||'')===key && box.querySelectorAll('.rcpt').length===want.length) return;
+  const had=new Set([...box.querySelectorAll('.rcpt')].map(e=>{ e.remove(); return e.dataset.k; }));
+  box.dataset.rcpt=key;
+  want.forEach(m=>{
+    const line=box.querySelector(`.line[data-id="${CSS.escape(m.id)}"]`); if (!line) return;
+    const k=m.id+':'+(m.seen||0), s=document.createElement('small'); s.className='rcpt'+(animate&&!had.has(k)?' in':''); s.dataset.k=k;
+    if (m.seen){ const b=document.createElement('b'); b.textContent='Seen'; s.append(b, ' '+seenWhen(m.seen)); } else s.textContent='Delivered';
+    (line.nextElementSibling?.classList.contains('rx') ? line.nextElementSibling : line).after(s);
+  });
+  if (stick) toBottom();
+}
+// this chat is open and the window is in front: what arrives in it is read at once
+const isHere=c=>!!c && c===S.cur && !document.hidden && document.hasFocus() && S.view==='chat' && $('app').dataset.pane==='chat';
+function markRead(c){
+  delete S.unread[c]; renderList();
+  fetch('/api/read',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({conv:c})}).catch(()=>{});
+}
 // the line under one of my messages that hasn't reached its person yet
 function statusEl(m){
   const s=document.createElement('small'); s.className='dstat'+(m.failed?' bad':''); s.dataset.st=m.id;
@@ -1213,7 +1251,8 @@ $('viewer').onclick=()=>closeSheet('viewer');
 function openConv(id){
   showView('chat'); $('app').dataset.pane='chat';
   if (S.cur!==id){ S.cur=id; $('input').value=store.get('wl-draft-'+id,''); autosize(); }
-  delete S.unread[id]; renderList(); renderHeader(); renderMsgs();
+  if (S.unread[id] && isHere(id)) markRead(id);
+  renderList(); renderHeader(); renderMsgs();
   if (matchMedia('(min-width:721px)').matches || true) $('input').focus({preventScroll:true});
 }
 /* leave the chat: nothing is selected until one is picked again */
@@ -1290,19 +1329,26 @@ function connect(){
       for (const [id,p] of Object.entries(S.peers)) if(!next[id]) next[id]={...p,online:false};
       S.peers=next; renderList(); renderHeader();
     } else if (ev.type==='history'){
-      S.msgs=ev.msgs||[]; S.ready=true; renderList(); renderHeader(); renderMsgs();
+      S.msgs=ev.msgs||[]; S.unread=ev.unread||{}; S.ready=true; renderList(); renderHeader(); renderMsgs();
+      if (S.unread[S.cur] && isHere(S.cur)) markRead(S.cur);
+    } else if (ev.type==='unread'){   // the app's own count: it also knows what came while this window was closed
+      S.unread=ev.counts||{};
+      if (S.unread[S.cur] && isHere(S.cur)) markRead(S.cur); else renderList();
+    } else if (ev.type==='seen'){
+      const ids=new Set(ev.ids||[]);
+      S.msgs.forEach(m=>{ if (ids.has(m.id)) m.seen=ev.at; });
+      paintReceipt(true);
     } else if (ev.type==='msg'){
       const m=ev.msg; if (S.msgs.some(x=>x.id===m.id)) return;
       S.msgs.push(m); const c=convOf(m);
       if (m.from===S.me?.id) stick=true;
       else {
         if (!S.peers[m.from]) S.peers[m.from]={id:m.from,name:m.fromName,online:true};
-        const here=!document.hidden && document.hasFocus() && c===S.cur && S.view==='chat' && $('app').dataset.pane==='chat';
-        if (!here) S.unread[c]=(S.unread[c]||0)+1;
+        if (!isHere(c)) S.unread[c]=(S.unread[c]||0)+1;
         if (c===S.cur && !stick) S.below++;
         beep();
       }
-      if (c===S.cur){ appendMsg(m,true); onScroll(); renderDrawer(); }
+      if (c===S.cur){ appendMsg(m,true); paintReceipt(true); onScroll(); renderDrawer(); }
       renderList();
     } else if (ev.type==='deleted'){
       const i=S.msgs.findIndex(m=>m.id===ev.ref);
@@ -1327,6 +1373,7 @@ function connect(){
         if (s && m.failed){ s.className='dstat bad'; s.textContent='Not delivered'; }
         else if (s) s.remove();
         else if (m.failed && convOf(m)===S.cur){ const b=$('msgs'), top=b.scrollTop, was=stick; renderMsgs(); if (!was){ b.scrollTop=top; onScroll(); } }
+        if (convOf(m)===S.cur) paintReceipt(true);
       }
     } else if (ev.type==='react'){
       const m=S.msgs.find(x=>x.id===ev.ref);
@@ -1348,7 +1395,7 @@ function beep(){
 function reportFocus(){
   const focused=!document.hidden && document.hasFocus();
   fetch('/api/focus',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({focused})}).catch(()=>{});
-  if (focused && S.view==='chat' && $('app').dataset.pane==='chat' && S.unread[S.cur]){ delete S.unread[S.cur]; renderList(); }
+  if (S.unread[S.cur] && isHere(S.cur)) markRead(S.cur);
 }
 addEventListener('focus',reportFocus); addEventListener('blur',reportFocus);
 document.addEventListener('visibilitychange',reportFocus);
@@ -1697,7 +1744,7 @@ function showView(v){
   S.view=v; $('main').hidden=v!=='chat'; $('adminView').hidden=v!=='admin'; $('adminBtn').classList.toggle('on', v==='admin');
   clearInterval(adminPoll); closeMenus();
   if (v==='admin'){ $('app').dataset.pane='chat'; loadAdmin(); adminPoll=setInterval(loadAdmin, 6000); }
-  renderList();
+  if (S.unread[S.cur] && isHere(S.cur)) markRead(S.cur); else renderList();
 }
 $('adminBtn').onclick=()=>showView(S.view==='admin'?'chat':'admin');
 $('adminClose').onclick=()=>{ showView('chat'); if (matchMedia('(max-width:720px)').matches) $('app').dataset.pane='list'; };

@@ -4,6 +4,7 @@ package main
 
 import (
 	"log"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -64,6 +65,8 @@ func keepWindowIcon(iconPath string) {
 			log.Printf("window icon: %v", r)
 		}
 	}()
+	runtime.LockOSThread() // the taskbar badge is set through COM, which is tied to a thread
+	badges := newTaskbarBadges()
 	path := syscall.StringToUTF16Ptr(iconPath)
 	loaded := map[uintptr]uintptr{} // pixel size -> icon handle, kept for as long as we run
 	icon := func(px uintptr) uintptr {
@@ -81,25 +84,28 @@ func keepWindowIcon(iconPath string) {
 	}
 
 	var found []uintptr
+	var unread []int // the count in each found window's title
 	text := func(p *syscall.LazyProc, hwnd uintptr) string {
 		var buf [128]uint16
 		n, _, _ := p.Call(hwnd, uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
 		return syscall.UTF16ToString(buf[:n])
 	}
 	each := syscall.NewCallback(func(hwnd, _ uintptr) uintptr {
-		if v, _, _ := pIsWindowVisible.Call(hwnd); v != 0 &&
-			isAppWindowTitle(text(pGetWindowTextW, hwnd)) &&
-			strings.HasPrefix(text(pGetClassNameW, hwnd), appWindowClass) {
-			found = append(found, hwnd)
+		if v, _, _ := pIsWindowVisible.Call(hwnd); v != 0 {
+			if title := text(pGetWindowTextW, hwnd); isAppWindowTitle(title) &&
+				strings.HasPrefix(text(pGetClassNameW, hwnd), appWindowClass) {
+				found, unread = append(found, hwnd), append(unread, unreadInTitle(title))
+			}
 		}
 		return 1 // keep going
 	})
 	hasDPI := pGetDpiForWindow.Find() == nil
 
 	for {
-		found = found[:0]
+		found, unread = found[:0], unread[:0]
 		pEnumWindows.Call(each, 0)
-		for _, hwnd := range found {
+		badges.forget(found)
+		for i, hwnd := range found {
 			dpi := uintptr(96)
 			if hasDPI {
 				if d, _, _ := pGetDpiForWindow.Call(hwnd); d != 0 {
@@ -113,6 +119,7 @@ func keepWindowIcon(iconPath string) {
 					send(hwnd, 0x80 /*WM_SETICON*/, which, want)
 				}
 			}
+			badges.show(hwnd, unread[i], dpi)
 		}
 		time.Sleep(300 * time.Millisecond) // short: the browser's icon is back after every new message
 	}

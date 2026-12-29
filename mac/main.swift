@@ -16,6 +16,7 @@ let uiURL = URL(string: "http://127.0.0.1:\(port)/")!
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate {
     var window: NSWindow!
     var web: WKWebView!
+    var titleWatch: NSKeyValueObservation?
     var helper: Process?
     let startHidden = CommandLine.arguments.contains("--background")
 
@@ -61,6 +62,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         web = WKWebView(frame: .zero, configuration: cfg)
         web.navigationDelegate = self
         web.uiDelegate = self
+        // The page puts its unread count in its title, "(3) Wild Link": show it on the Dock icon.
+        titleWatch = web.observe(\.title, options: [.initial, .new]) { web, _ in
+            let title = web.title ?? ""
+            var badge: String? = nil
+            if title.hasPrefix("("), title.hasSuffix(") Wild Link"), let end = title.firstIndex(of: ")") {
+                let count = String(title[title.index(after: title.startIndex)..<end])
+                if !count.isEmpty && count != "0" { badge = count }
+            }
+            DispatchQueue.main.async { NSApp.dockTile.badgeLabel = badge }
+        }
 
         window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1180, height: 780),

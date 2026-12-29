@@ -29,6 +29,7 @@ func reopen(t *testing.T, old *App) *App {
 	a := newTestApp(t, old.cfg.Name)
 	a.dataDir, a.dlDir, a.cfg = old.dataDir, old.dlDir, old.cfg
 	a.loadHistory()
+	a.loadUnread()
 	a.loadPeers()
 	a.loadOutbox()
 	a.loadRefs()

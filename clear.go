@@ -94,6 +94,7 @@ func (a *App) clearConversation(conv string) (int, []string, error) {
 		left = append(left, m)
 	}
 	a.history = left
+	a.dropUnreadLocked(conv)
 	for ref := range a.orphans {
 		if gone[ref] || dropped[ref] {
 			delete(a.orphans, ref)

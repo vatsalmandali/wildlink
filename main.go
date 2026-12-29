@@ -38,7 +38,7 @@ import (
 var uiFS embed.FS
 
 // appVersion can be set at build time with -ldflags "-X main.appVersion=3.0.1".
-var appVersion = "4.1.8"
+var appVersion = "4.1.9"
 
 // defaultGiphyKey can be baked in at build time, for a build that can't use the
 // landing page's GIF search (see gifs.go):
@@ -109,6 +109,7 @@ type Message struct {
 	SavedAs  string     `json:"savedAs,omitempty"` // where the file is on this computer (see resolveLocal)
 	Pending  bool       `json:"pending,omitempty"` // ours, waiting for its person to come online (only ever set for the window)
 	Failed   bool       `json:"failed,omitempty"`  // ours, and it could never be delivered
+	Seen     int64      `json:"seen,omitempty"`    // ours, to one person: when they looked at it (seen.go); never taken from another computer
 	TS       int64      `json:"ts"`
 }
 
@@ -147,6 +148,7 @@ type App struct {
 	outFail    map[string]int                // failed tries in a row
 	outGen     map[string]int                // goes up each time this person comes online
 	orphans    map[string][]Message          // reactions that arrived before their message did (react.go)
+	unread     map[string]string             // message ID -> its conversation, for messages not looked at yet (seen.go)
 	admin      *Admin                        // set when this computer holds the admin key
 	agent      *Agent                        // the in-app update agent (Mac)
 	avail      *availUpdate                  // a newer version this copy couldn't install by itself (webupdate.go)
@@ -245,6 +247,7 @@ func main() {
 	}
 	updated := a.noteVersion()
 	a.loadHistory()
+	a.loadUnread()
 	a.loadPeers()
 	a.loadOutbox()
 	a.loadRefs()
@@ -327,6 +330,7 @@ func (a *App) routes() *http.ServeMux {
 	mux.HandleFunc("/emoji.json", localOnly(handleEmojiList))
 	mux.HandleFunc("/emoji.ttf", localOnly(handleEmojiFont))
 	mux.HandleFunc("/api/focus", localOnly(a.handleFocus))
+	mux.HandleFunc("/api/read", localOnly(a.handleRead))
 	mux.HandleFunc("/api/check", localOnly(a.handleCheck))
 	mux.HandleFunc("/api/addpeer", localOnly(a.handleAddPeer))
 	mux.HandleFunc("/api/open", localOnly(a.handleOpen))
@@ -458,15 +462,25 @@ func (a *App) store(m Message) bool {
 		return false
 	}
 	a.seen[m.ID] = true
+	theirs := m.From != a.cfg.ID
+	if theirs {
+		m.Seen = 0
+	}
 	a.history = append(a.history, m)
 	if len(a.history) > maxHistory {
 		a.history = a.history[len(a.history)-maxHistory:]
+	}
+	if theirs {
+		a.noteUnreadLocked(m)
 	}
 	shown := m
 	shown.Pending = a.isWaitingLocked(m)
 	a.mu.Unlock()
 	a.appendHistory(m)
 	a.publish(map[string]any{"type": "msg", "msg": shown})
+	if theirs {
+		a.publishUnread() // the window answers at once if it has this chat open and in front
+	}
 	a.adoptOrphans(m)
 
 	if m.From != a.cfg.ID && !a.chatFocused() {
@@ -712,7 +726,7 @@ func (a *App) handleEvents(w http.ResponseWriter, r *http.Request) {
 			msgs[i].Pending = waiting[msgs[i].ID]
 		}
 	}
-	hb, _ := json.Marshal(map[string]any{"type": "history", "msgs": msgs})
+	hb, _ := json.Marshal(map[string]any{"type": "history", "msgs": msgs, "unread": a.unreadCountsLocked()})
 	a.subs[ch] = struct{}{}
 	a.mu.Unlock()
 	send(hb)
@@ -989,6 +1003,11 @@ func (a *App) loadHistory() {
 			}
 			continue
 		}
+		if m.Kind == "seen" {
+			a.seen[m.ID] = true
+			a.applySeenLocked(m, m.TS)
+			continue
+		}
 		if m.Kind == "failed" {
 			a.seen[m.ID] = true
 			for i := range a.history {
@@ -1000,7 +1019,7 @@ func (a *App) loadHistory() {
 		}
 		if !a.seen[m.ID] && m.Kind == "" {
 			a.seen[m.ID] = true
-			m.Pending, m.Reacts = false, nil
+			m.Pending, m.Reacts, m.Seen = false, nil, 0
 			a.history = append(a.history, m)
 		}
 	}
@@ -1447,7 +1466,7 @@ func (a *App) handlePeerMsg(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad message", 400)
 		return
 	}
-	m.SavedAs, m.Pending, m.Failed, m.Reacts = "", false, false, nil
+	m.SavedAs, m.Pending, m.Failed, m.Reacts, m.Seen = "", false, false, nil, 0
 	a.noteSender(r, m)
 	if m.Kind == "delete" {
 		a.mu.Lock()
@@ -1467,6 +1486,9 @@ func (a *App) handlePeerMsg(w http.ResponseWriter, r *http.Request) {
 	}
 	if m.Kind == "react" {
 		a.receiveReact(m)
+	}
+	if m.Kind == "seen" {
+		a.receiveSeen(m)
 	}
 	if m.Kind == "" {
 		a.store(m)
@@ -1547,12 +1569,16 @@ func (a *App) applyDelete(notice Message) {
 		}
 		break
 	}
+	wasUnread := found && a.dropUnreadLocked("", notice.Ref)
 	a.mu.Unlock()
 	if !found {
 		return
 	}
 	a.appendHistory(notice)
 	a.publish(map[string]any{"type": "deleted", "ref": notice.Ref, "scope": notice.Text})
+	if wasUnread {
+		a.publishUnread()
+	}
 }
 
 func (a *App) handleFocus(w http.ResponseWriter, r *http.Request) {
