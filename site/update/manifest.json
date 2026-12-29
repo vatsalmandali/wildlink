@@ -1,23 +1,23 @@
 {
   "app": "WildLink",
-  "version": "4.1.5",
-  "notes": "Clear a whole chat from your computer in one go",
-  "published": 1798278186,
+  "version": "4.1.6",
+  "notes": "Open with no chat selected; Esc leaves the chat you're in",
+  "published": 1798528157,
   "files": {
     "mac": {
       "name": "WildLink-mac.zip",
-      "size": 6860241,
-      "sha256": "b548f30bdb031f300bf523f6ea5d729317047cf676557a01d9f908901b4d8aa9"
+      "size": 6861772,
+      "sha256": "f9abff2113e936450c39f08276851071100f976ca78c178c0090b12b6ab8fa75"
     },
     "setup": {
       "name": "WildLink-Setup.exe",
-      "size": 38058384,
-      "sha256": "5a159e3d45a5d4391c7143a55eed65665798b15ecf6a84cbc6f6cfa695bda13d"
+      "size": 38059183,
+      "sha256": "6cf7a164388e5914251e834b4d395e6fcc73d2dc17f9d307b7ae615044247c87"
     },
     "windows": {
       "name": "WildLink.exe",
-      "size": 43613184,
-      "sha256": "86b011fe0c25c501213d08e596f20f3dee4ab872f44c5cb1da8371aa34185baf"
+      "size": 43615232,
+      "sha256": "a78074ed3fc554bba3ac26164f4cf3aac0f52c2105d2491d04d620e72450941c"
     }
   }
 }
