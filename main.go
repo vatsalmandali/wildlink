@@ -38,7 +38,7 @@ import (
 var uiFS embed.FS
 
 // appVersion can be set at build time with -ldflags "-X main.appVersion=3.0.1".
-var appVersion = "4.1.7"
+var appVersion = "4.1.8"
 
 // defaultGiphyKey can be baked in at build time, for a build that can't use the
 // landing page's GIF search (see gifs.go):
@@ -375,6 +375,7 @@ func (a *App) setupDirs() {
 		a.dlDir = filepath.Join(d, "files")
 	}
 	os.MkdirAll(filepath.Join(a.dlDir, "Sent"), 0o755)
+	go showFinishedFiles(a.dlDir, filepath.Join(a.dlDir, "Sent"), filepath.Join(a.dlDir, "Stickers"))
 	logPath := filepath.Join(a.dataDir, "wildlink.log")
 	if st, err := os.Stat(logPath); err == nil && st.Size() > 4<<20 {
 		os.Rename(logPath, logPath+".1")

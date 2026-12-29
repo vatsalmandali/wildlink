@@ -36,8 +36,6 @@ func openWindow() {
 	hidden(exec.Command("rundll32", "url.dll,FileProtocolHandler", uiURL)).Start()
 }
 
-func openPath(p string) { exec.Command("explorer", p).Start() }
-
 // openURL shows a web page in the person's own browser.
 func openURL(u string) { hidden(exec.Command("rundll32", "url.dll,FileProtocolHandler", u)).Start() }
 
@@ -81,18 +79,11 @@ func cleanupLegacy() {
 	}
 }
 
-// revealPath opens Explorer with the file selected.
-func revealPath(p string) {
-	c := exec.Command("explorer")
-	c.SysProcAttr = &syscall.SysProcAttr{CmdLine: `explorer /select,"` + p + `"`}
-	c.Start()
-}
-
 // setVisible clears the hidden flag a finished transfer inherited from its part file.
 func setVisible(path string) {
 	if p, err := syscall.UTF16PtrFromString(path); err == nil {
 		if attrs, err := syscall.GetFileAttributes(p); err == nil && attrs&syscall.FILE_ATTRIBUTE_HIDDEN != 0 {
-			syscall.SetFileAttributes(p, attrs&^syscall.FILE_ATTRIBUTE_HIDDEN)
+			syscall.SetFileAttributes(p, visibleAttrs(attrs))
 		}
 	}
 }

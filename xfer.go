@@ -1151,8 +1151,11 @@ func peerOffset(p Peer, msgID string) (int64, error) {
 	return out.Offset, nil
 }
 
+// partPrefix starts the name of a transfer that hasn't finished.
+const partPrefix = ".wildlink-part-"
+
 func (a *App) partPath(destDir, msgID string) string {
-	return filepath.Join(destDir, ".wildlink-part-"+cleanName(msgID))
+	return filepath.Join(destDir, partPrefix+cleanName(msgID))
 }
 
 // handlePeerFileOffset tells a sender how much of a part-finished file we already have.

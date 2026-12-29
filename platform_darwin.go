@@ -118,4 +118,7 @@ func cleanupLegacy() {
 func markHidden(string) {}
 func setVisible(string) {}
 
+// showFinishedFiles is only needed on Windows, where part-finished transfers are hidden.
+func showFinishedFiles(dirs ...string) {}
+
 func hidden(c *exec.Cmd) *exec.Cmd { return c }

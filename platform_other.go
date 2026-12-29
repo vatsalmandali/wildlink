@@ -29,8 +29,11 @@ func showError(msg string) { log.Print(msg) }
 func isInstalled() bool    { return false }
 func cleanupLegacy()       {}
 
-func markHidden(string)   {}
-func setVisible(string)   {}
-func revealPath(p string) { openPath(filepath.Dir(p)) }
+func markHidden(string) {}
+func setVisible(string) {}
+
+// showFinishedFiles is only needed on Windows, where part-finished transfers are hidden.
+func showFinishedFiles(dirs ...string) {}
+func revealPath(p string)              { openPath(filepath.Dir(p)) }
 
 func hidden(c *exec.Cmd) *exec.Cmd { return c }
