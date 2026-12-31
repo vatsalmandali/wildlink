@@ -312,7 +312,7 @@ func (a *App) sendQueued(p Peer, m Message) error {
 	var progress int64
 	finish := func(string) {}
 	if show {
-		finish = a.track(transfer{ID: m.ID, Dir: "out", Who: p.Name, Name: m.File, Size: m.FileSize, FileSize: m.FileSize},
+		finish = a.track(transfer{ID: m.ID, Dir: "out", Conv: conversationOf(m, a.cfg.ID), Who: p.Name, Name: m.File, Size: m.FileSize, FileSize: m.FileSize},
 			func() int64 { return atomic.LoadInt64(&progress) })
 	}
 	err = a.sendFileOnce(ctx, p, m, meta, plainSrc{f}, path, &progress)

@@ -26,6 +26,15 @@ import (
 
 // ---------- helpers ----------
 
+// A sender nobody has announced is assumed to listen on the usual Wild Link port. On
+// a computer that has Wild Link installed that is the real app, and a test's reply to
+// such a sender would land there and add the test's made-up person to the real list of
+// chats. The tests get a port nothing listens on instead.
+func TestMain(m *testing.M) {
+	httpPort = 9
+	os.Exit(m.Run())
+}
+
 func newTestApp(t *testing.T, name string) *App {
 	t.Helper()
 	dir := t.TempDir()

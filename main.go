@@ -38,7 +38,7 @@ import (
 var uiFS embed.FS
 
 // appVersion can be set at build time with -ldflags "-X main.appVersion=3.0.1".
-var appVersion = "4.1.9"
+var appVersion = "4.1.10"
 
 // defaultGiphyKey can be baked in at build time, for a build that can't use the
 // landing page's GIF search (see gifs.go):

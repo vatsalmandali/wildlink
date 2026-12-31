@@ -179,7 +179,7 @@ func (a *App) sendMessageFile(peers []Peer, later []string, m Message, src fileS
 	}
 	finish := func(string) {}
 	if !quiet && len(peers) > 0 {
-		finish = a.track(transfer{ID: m.ID, Dir: "out", Who: whoFor(m.To, peers), Name: m.File,
+		finish = a.track(transfer{ID: m.ID, Dir: "out", Conv: conversationOf(m, a.cfg.ID), Who: whoFor(m.To, peers), Name: m.File,
 			Size: size * int64(len(peers)), FileSize: size}, read)
 	}
 
@@ -860,7 +860,7 @@ func (a *App) openRx(m Message, size int64) (*rxState, error) {
 	a.rx[m.ID] = st
 	a.mu.Unlock()
 	if m.Sticker == "" {
-		st.finish = a.track(transfer{ID: m.ID, Dir: "in", Who: m.FromName, Name: m.File, Size: size, FileSize: size},
+		st.finish = a.track(transfer{ID: m.ID, Dir: "in", Conv: conversationOf(m, a.cfg.ID), Who: m.FromName, Name: m.File, Size: size, FileSize: size},
 			func() int64 { return atomic.LoadInt64(&st.got) })
 	}
 	return st, nil
@@ -1062,6 +1062,7 @@ type transfer struct {
 	ID       string `json:"id"`
 	Dir      string `json:"dir"` // "in" or "out"
 	Who      string `json:"who"`
+	Conv     string `json:"conv"` // the chat it belongs to: "all" or the other person's id
 	Name     string `json:"name"`
 	Size     int64  `json:"size"` // total bytes to move (file size × recipients)
 	FileSize int64  `json:"fileSize"`
@@ -1224,7 +1225,7 @@ func (a *App) handlePeerFile(w http.ResponseWriter, r *http.Request) {
 	got := offset
 	finish := func(string) {}
 	if m.Sticker == "" {
-		finish = a.track(transfer{ID: m.ID, Dir: "in", Who: m.FromName, Name: m.File, Size: total, FileSize: total},
+		finish = a.track(transfer{ID: m.ID, Dir: "in", Conv: conversationOf(m, a.cfg.ID), Who: m.FromName, Name: m.File, Size: total, FileSize: total},
 			func() int64 { return atomic.LoadInt64(&got) })
 	}
 	bw := bufio.NewWriterSize(f, 1<<20)

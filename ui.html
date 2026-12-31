@@ -123,6 +123,10 @@ aside{display:flex;flex-direction:column;min-height:0;min-width:0;border-radius:
 .row.unread .n{font-weight:720}
 .row.unread .p{color:var(--text);font-weight:520}
 .row.unread .t{color:var(--accent-text);font-weight:600}
+.row.moving .p{color:var(--accent-text);font-weight:520;font-variant-numeric:tabular-nums}
+.row.dropon{background:var(--accent-soft);box-shadow:inset 0 0 0 2px var(--accent-text)}
+.row.dropon .l2::before{content:attr(data-drop);color:var(--accent-text);font-size:13px;font-weight:620}
+.row.dropon .p,.row.dropon .badge{display:none}
 .badge{background:linear-gradient(180deg,var(--accent),var(--accent2));color:#fff;font-size:11px;font-weight:680;border-radius:10px;padding:0 6px;min-width:19px;height:19px;line-height:19px;text-align:center;flex:none}
 .empty{color:var(--sub);font-size:13px;padding:4px 12px 10px;line-height:1.5}
 .footline{padding:6px 8px 8px;box-shadow:inset 0 1px 0 var(--line)}
@@ -277,7 +281,7 @@ main.nochat::before{display:none}
 .dstat:not(.bad):has(~ .dstat:not(.bad)){display:none}   /* a run of waiting messages says so once, under the last */
 .note{font-size:12.5px;color:var(--sub);padding:0 10px 9px;text-align:center}
 #transfers{display:flex;flex-direction:column;gap:7px}
-#transfers:not(:empty){padding-bottom:9px}
+#transfers.has{padding-bottom:9px}
 .tr{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:1px 11px;align-items:center;border-radius:18px;padding:10px 9px 10px 11px;font-size:13px;
   background:var(--float);box-shadow:var(--float-shadow);-webkit-backdrop-filter:blur(26px) saturate(180%);backdrop-filter:blur(26px) saturate(180%);
   animation:pop .36s var(--out) both;transform-origin:50% 100%}
@@ -804,6 +808,8 @@ function jumbo(t){ t=(t||'').trim(); if (!graphemes || !EMOJI_ONLY || !t || t.le
 
 /* What this version brought. Shown once after Wild Link updates itself. */
 const NEWS = { lead:'Wild Link updated itself. Here’s what changed.', items:[
+  {icon:'up', t:'Drop files on a person', d:'Drag files from a folder onto anyone in the list of chats and they are sent to that person. Dropping them into an open chat works as before.'},
+  {icon:'down', t:'Transfers stay in their own chat', d:'The progress bar of a file now shows only in the chat it belongs to. In the list, that person’s row shows the progress, so you can still see it from anywhere.'},
   {icon:'eye', t:'See when your message is seen', d:'Under your newest message to someone it now says Delivered, and then Seen with the time once they have opened the chat. Everyone has no receipts.'},
   {icon:'bubble', t:'Unread count on the taskbar', d:'The Wild Link icon on the taskbar shows how many messages you haven’t read. Unread chats are also remembered when you close the window or restart.'},
   {icon:'folder', t:'Show in folder always shows up', d:'The folder now opens in front of Wild Link with the file selected, instead of sometimes opening behind it. Files that an older version left hidden in WildLink Files are visible again.'},
@@ -967,14 +973,16 @@ function renderList(){
   const f=S.filter.toLowerCase();
   const mk=(id,name,avatar,sub,offline,live)=>{
     const b=document.createElement('button'); const last=lastOf(id), un=S.unread[id]||0;
-    b.className='row'+(offline?' off':'')+(S.view==='chat'&&S.cur===id?' on':'')+(un?' unread':'');
+    const moving=transferLine(id);
+    b.className='row'+(offline?' off':'')+(S.view==='chat'&&S.cur===id?' on':'')+(un?' unread':'')+(moving?' moving':''); b.dataset.id=id;
     if (S.view==='chat'&&S.cur===id) b.setAttribute('aria-current','true');
     b.append(avatar);
     const tx=document.createElement('span'); tx.className='tx';
     tx.innerHTML=`<span class="l1"><span class="n"></span><span class="t tnum"></span></span><span class="l2"><span class="p"></span></span>`;
     tx.querySelector('.n').textContent=name; tx.querySelector('.t').textContent=last?shortWhen(last.ts):'';
     if (live){ const d=document.createElement('i'); d.className='live'; d.title='Online'; d.setAttribute('role','img'); d.setAttribute('aria-label','Online'); tx.querySelector('.n').after(d); }
-    tx.querySelector('.p').textContent=preview(last)||sub||'';
+    tx.querySelector('.p').textContent=moving||preview(last)||sub||'';
+    tx.querySelector('.l2').dataset.drop=id==='all'?'Drop to send to everyone':'Drop to send';
     if (un){ const u=document.createElement('span'); u.className='badge tnum'; u.textContent=un>99?'99+':un; tx.querySelector('.l2').append(u); }
     b.append(tx); b.onclick=()=>openConv(id); b.oncontextmenu=e=>{ e.preventDefault(); chatMenu(id, null, e); }; return b; };
   const n=Object.values(S.peers).filter(p=>p.online).length;
@@ -1252,7 +1260,7 @@ function openConv(id){
   showView('chat'); $('app').dataset.pane='chat';
   if (S.cur!==id){ S.cur=id; $('input').value=store.get('wl-draft-'+id,''); autosize(); }
   if (S.unread[id] && isHere(id)) markRead(id);
-  renderList(); renderHeader(); renderMsgs();
+  renderList(); renderHeader(); renderMsgs(); placeTransfers();
   if (matchMedia('(min-width:721px)').matches || true) $('input').focus({preventScroll:true});
 }
 /* leave the chat: nothing is selected until one is picked again */
@@ -1260,7 +1268,7 @@ function closeConv(){
   if (!S.cur) return;
   closeMenus(); setDrawer(false); S.cur=null;
   if (matchMedia('(max-width:720px)').matches) $('app').dataset.pane='list';
-  renderList(); renderHeader(); renderMsgs();
+  renderList(); renderHeader(); renderMsgs(); placeTransfers();
   document.activeElement?.blur?.();
 }
 function onScroll(){
@@ -1328,7 +1336,7 @@ function connect(){
       const next={}; ev.peers.forEach(p=>next[p.id]=p);
       for (const [id,p] of Object.entries(S.peers)) if(!next[id]) next[id]={...p,online:false};
       S.peers=next; renderList(); renderHeader();
-    } else if (ev.type==='history'){
+    } else if (ev.type==='history'){ resetTransfers();
       S.msgs=ev.msgs||[]; S.unread=ev.unread||{}; S.ready=true; renderList(); renderHeader(); renderMsgs();
       if (S.unread[S.cur] && isHere(S.cur)) markRead(S.cur);
     } else if (ev.type==='unread'){   // the app's own count: it also knows what came while this window was closed
@@ -1403,8 +1411,31 @@ addEventListener('pagehide',()=>{ try{ navigator.sendBeacon('/api/focus', new Bl
 setInterval(reportFocus, 30000);
 
 /* ---------- transfers ---------- */
-const trEls={};
+const trEls={}, xfers={};   // the bars on screen, and the transfers still running, by id
+// what a chat's row in the list says while files are moving in it
+function transferLine(c){
+  const ts=Object.values(xfers).filter(t=>t.conv===c); if (!ts.length) return '';
+  const done=ts.reduce((n,t)=>n+Math.min(t.done,t.size),0), size=ts.reduce((n,t)=>n+t.size,0);
+  const verb=ts.every(t=>t.dir==='in')?'Receiving':ts.every(t=>t.dir==='out')?'Sending':'Transferring';
+  return `${verb} ${size>0?Math.floor(done*100/size):0}% · ${ts.length>1?ts.length+' files':ts[0].name}`;
+}
+// a transfer's bar shows in its own chat only; everywhere else its row in the list carries the progress
+function placeTransfers(){
+  let any=false;
+  Object.values(trEls).forEach(el=>{ el.hidden=!(S.view==='chat' && S.cur && el.dataset.conv===S.cur); any=any||!el.hidden; });
+  $('transfers').classList.toggle('has', any);
+}
+// the connection to Wild Link came back: whatever is still running announces itself again within a second
+function resetTransfers(){
+  for (const id in xfers) delete xfers[id];
+  for (const id in trEls){ if (!trEls[id].bye){ trEls[id].remove(); delete trEls[id]; } }
+  placeTransfers();
+}
 function showTransfer(t){
+  const was=!!xfers[t.id];
+  if (t.state==='active') xfers[t.id]=t; else delete xfers[t.id];
+  if (was!==!!xfers[t.id]) renderList();
+  else if (was){ const p=document.querySelector(`#list .row[data-id="${CSS.escape(t.conv||'')}"] .p`); if (p) p.textContent=transferLine(t.conv); }
   let el=trEls[t.id];
   if (!el){
     if (t.state!=='active' && t.state!=='failed') return;   // finished before we ever showed it
@@ -1412,7 +1443,7 @@ function showTransfer(t){
     el.innerHTML='<span class="ic"></span><span class="t"></span><button class="x ibtn press" aria-label="Cancel transfer" title="Cancel" hidden></button><span class="s"></span><span class="pb"><i></i></span>';
     el.querySelector('.x').innerHTML=icon('x',14,2.2);
     el.querySelector('.x').onclick=()=>api('/api/transfer/cancel',{id:t.id}).catch(e=>toast(e.message));
-    $('transfers').append(el); trEls[t.id]=el; }
+    el.dataset.conv=t.conv||''; $('transfers').append(el); trEls[t.id]=el; placeTransfers(); }
   const pct=t.size>0?Math.min(100,Math.floor(t.done*100/t.size)):0;
   const verb=t.dir==='in'?(t.state==='done'?'Received':'Receiving'):(t.state==='done'?'Sent':'Sending');
   el.querySelector('.ic').innerHTML = t.state==='done' ? icon('check',16,2.4) : t.state==='failed'||t.state==='cancelled' ? icon('alert',16,2) : icon(t.dir==='in'?'down':'up',15,2.3);
@@ -1428,7 +1459,7 @@ function showTransfer(t){
   el.querySelector('.x').hidden = !(t.dir==='out' && t.state==='active');
   el.classList.toggle('done', t.state==='done'); el.classList.toggle('failed', t.state==='failed'||t.state==='cancelled');
   if (t.state!=='active'){ clearTimeout(el.bye);
-    el.bye=setTimeout(()=>{ el.classList.add('leaving'); setTimeout(()=>{ el.remove(); if (trEls[t.id]===el) delete trEls[t.id]; }, 260); }, t.state==='done'?1500:6500); }
+    el.bye=setTimeout(()=>{ el.classList.add('leaving'); setTimeout(()=>{ el.remove(); if (trEls[t.id]===el) delete trEls[t.id]; placeTransfers(); }, 260); }, t.state==='done'?1500:6500); }
   else if (el.bye){ clearTimeout(el.bye); el.bye=0; el.classList.remove('leaving'); }
 }
 
@@ -1455,10 +1486,9 @@ function upload(f, to){
   });
 }
 let queue=Promise.resolve();
-function sendFiles(files){
-  if (!S.cur){ toast('Open a chat first, then drop the files into it.'); return; }
-  if ($('attach').disabled){ toast('Nobody to send to right now.'); return; }
-  const to=S.cur;
+function sendFiles(files, to=S.cur){
+  if (!to){ toast('Drop the files on a person in the list, or open a chat first.'); return; }
+  if (to==='all' && !Object.keys(S.peers).length){ toast('Nobody to send to right now.'); return; }
   files.forEach(f=>{
     if (!f.size && !f.type){ toast(`“${f.name}” is a folder or an empty file. Zip a folder first, then send the zip.`); return; }
     queue=queue.then(()=>upload(f,to).catch(e=>toast(e.message))); });
@@ -1745,6 +1775,7 @@ function showView(v){
   clearInterval(adminPoll); closeMenus();
   if (v==='admin'){ $('app').dataset.pane='chat'; loadAdmin(); adminPoll=setInterval(loadAdmin, 6000); }
   if (S.unread[S.cur] && isHere(S.cur)) markRead(S.cur); else renderList();
+  placeTransfers();
 }
 $('adminBtn').onclick=()=>showView(S.view==='admin'?'chat':'admin');
 $('adminClose').onclick=()=>{ showView('chat'); if (matchMedia('(max-width:720px)').matches) $('app').dataset.pane='list'; };
@@ -1921,6 +1952,14 @@ main.addEventListener('dragenter',e=>{ if(!hasFiles(e) || !S.cur) return; e.prev
 main.addEventListener('dragleave',e=>{ if(!hasFiles(e)) return; if(--dragDepth<=0){ dragDepth=0; main.classList.remove('dragging'); }});
 main.addEventListener('dragover',e=>{ if(hasFiles(e)){ e.preventDefault(); e.dataTransfer.dropEffect='copy'; } });
 main.addEventListener('drop',e=>{ if(!hasFiles(e)) return; e.preventDefault(); dragDepth=0; main.classList.remove('dragging'); if(e.dataTransfer.files.length) sendFiles([...e.dataTransfer.files]); });
+// files dropped on a chat in the list go to that person (or to everyone), and their chat opens
+const listEl=$('list'); let dropRow=null;
+const markDrop=r=>{ if (dropRow===r) return; dropRow?.classList.remove('dropon'); dropRow=r; r?.classList.add('dropon'); };
+listEl.addEventListener('dragover',e=>{ if(!hasFiles(e)) return; e.preventDefault(); const r=e.target.closest?.('.row[data-id]')||null; markDrop(r); e.dataTransfer.dropEffect=r?'copy':'none'; });
+listEl.addEventListener('dragleave',e=>{ if(!listEl.contains(e.relatedTarget)) markDrop(null); });
+listEl.addEventListener('drop',e=>{ if(!hasFiles(e)) return; e.preventDefault(); const r=e.target.closest?.('.row[data-id]'); markDrop(null);
+  const files=[...e.dataTransfer.files]; if(!r || !files.length) return;
+  const id=r.dataset.id; openConv(id); sendFiles(files, id); });
 // a file dropped anywhere else must never navigate the window away from Wild Link
 addEventListener('dragover',e=>{ if(hasFiles(e)) e.preventDefault(); });
 addEventListener('drop',e=>{ if(hasFiles(e)) e.preventDefault(); });
