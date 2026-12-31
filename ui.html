@@ -806,19 +806,21 @@ let EMOJI_ONLY=null; try { EMOJI_ONLY=new RegExp('^(?:\\p{Extended_Pictographic}
 function jumbo(t){ t=(t||'').trim(); if (!graphemes || !EMOJI_ONLY || !t || t.length>48 || !EMOJI_ONLY.test(t)) return 0;
   const n=[...graphemes.segment(t.replace(/\s+/g,''))].length; return n<=3?n:0; }
 
-/* What this version brought. Shown once after Wild Link updates itself. */
+/* What each version brought, newest first. After an update only what is newer than the version the
+   person came from is shown, so nobody is told again about things they already have. */
 const NEWS = { lead:'Wild Link updated itself. Here’s what changed.', items:[
-  {icon:'up', t:'Drop files on a person', d:'Drag files from a folder onto anyone in the list of chats and they are sent to that person. Dropping them into an open chat works as before.'},
-  {icon:'down', t:'Transfers stay in their own chat', d:'The progress bar of a file now shows only in the chat it belongs to. In the list, that person’s row shows the progress, so you can still see it from anywhere.'},
-  {icon:'eye', t:'See when your message is seen', d:'Under your newest message to someone it now says Delivered, and then Seen with the time once they have opened the chat. Everyone has no receipts.'},
-  {icon:'bubble', t:'Unread count on the taskbar', d:'The Wild Link icon on the taskbar shows how many messages you haven’t read. Unread chats are also remembered when you close the window or restart.'},
-  {icon:'folder', t:'Show in folder always shows up', d:'The folder now opens in front of Wild Link with the file selected, instead of sometimes opening behind it. Files that an older version left hidden in WildLink Files are visible again.'},
-  {icon:'check', t:'Sharp taskbar icon, always', d:'The icon on the Windows taskbar went blurry whenever you had unread messages. It now stays sharp.'},
-  {icon:'bubble', t:'Opens with no chat selected', d:'Wild Link now opens on your list of chats instead of jumping into Everyone. Press Esc to leave the chat you’re in.'},
-  {icon:'trash', t:'Clear a chat', d:'Empty a whole conversation in one go: press ••• at the top of a chat, or right-click it in the list. It only clears your computer; other people keep their copy.'},
-  {icon:'react', t:'React to messages', d:'Point at a message and pick an emoji, or right-click it. Everyone in the chat sees it under the message. Tap the same one again to take it back.'},
-  {icon:'smile', t:'A proper emoji picker', d:'Every emoji, with search, sits beside stickers and GIFs. On Windows they now have the same glossy look as on a phone, and a message of only emoji is shown large.'},
-  {icon:'image', t:'GIF search for everyone', d:'Trending GIFs and GIF search now work on every computer. Nobody has to set anything up.'},
+  {v:'4.1.11', icon:'check', t:'One window, always', d:'Opening Wild Link again now brings up the window you already have, instead of starting another one. A minimised window comes back to the front.'},
+  {v:'4.1.10', icon:'up', t:'Drop files on a person', d:'Drag files from a folder onto anyone in the list of chats and they are sent to that person. Dropping them into an open chat works as before.'},
+  {v:'4.1.10', icon:'down', t:'Transfers stay in their own chat', d:'The progress bar of a file now shows only in the chat it belongs to. In the list, that person’s row shows the progress, so you can still see it from anywhere.'},
+  {v:'4.1.9', icon:'eye', t:'See when your message is seen', d:'Under your newest message to someone it now says Delivered, and then Seen with the time once they have opened the chat. Everyone has no receipts.'},
+  {v:'4.1.9', icon:'bubble', t:'Unread count on the taskbar', d:'The Wild Link icon on the taskbar shows how many messages you haven’t read. Unread chats are also remembered when you close the window or restart.'},
+  {v:'4.1.8', icon:'folder', t:'Show in folder always shows up', d:'The folder now opens in front of Wild Link with the file selected, instead of sometimes opening behind it. Files that an older version left hidden in WildLink Files are visible again.'},
+  {v:'4.1.7', icon:'check', t:'Sharp taskbar icon, always', d:'The icon on the Windows taskbar went blurry whenever you had unread messages. It now stays sharp.'},
+  {v:'4.1.6', icon:'bubble', t:'Opens with no chat selected', d:'Wild Link now opens on your list of chats instead of jumping into Everyone. Press Esc to leave the chat you’re in.'},
+  {v:'4.1.5', icon:'trash', t:'Clear a chat', d:'Empty a whole conversation in one go: press ••• at the top of a chat, or right-click it in the list. It only clears your computer; other people keep their copy.'},
+  {v:'4.1.4', icon:'react', t:'React to messages', d:'Point at a message and pick an emoji, or right-click it. Everyone in the chat sees it under the message. Tap the same one again to take it back.'},
+  {v:'4.1.4', icon:'smile', t:'A proper emoji picker', d:'Every emoji, with search, sits beside stickers and GIFs. On Windows they now have the same glossy look as on a phone, and a message of only emoji is shown large.'},
+  {v:'4.1.4', icon:'image', t:'GIF search for everyone', d:'Trending GIFs and GIF search now work on every computer. Nobody has to set anything up.'},
 ]};
 
 /* ---------- icons: one stroke weight throughout ---------- */
@@ -1693,14 +1695,19 @@ $('meCard').onclick=()=>showProfile(false);
 function showNews(afterUpdate){
   $('nTitle').textContent='Wild Link '+(S.me?.version||'').split('.').slice(0,2).join('.');
   $('nLead').textContent = afterUpdate ? NEWS.lead : 'What’s in this version.';
+  let items;
+  if (afterUpdate){
+    const from=S.me?.newsFrom; items=NEWS.items.filter(it=>!from || cmpVer(it.v,from)>0);
+    if (!items.length){ closeNews(); return; }   // an update with nothing new to tell: say nothing
+  } else { const v=NEWS.items[0]?.v; items=NEWS.items.filter(it=>it.v===v); }   // from Settings: the newest version's own changes
   const box=$('nItems'); box.innerHTML='';
-  NEWS.items.forEach(it=>{ const d=document.createElement('div'); d.className='nitem';
+  items.forEach(it=>{ const d=document.createElement('div'); d.className='nitem';
     d.innerHTML=`<span class="ni">${icon(it.icon,24,1.6)}</span><div><b></b><p></p></div>`;
     d.querySelector('b').textContent=it.t; d.querySelector('p').textContent=it.d; box.append(d); });
   $('nClose').textContent=afterUpdate?'Continue':'Done';
   openSheet('newsDlg', $('nClose'));
 }
-function closeNews(){ closeSheet('newsDlg'); if (S.me?.whatsNew){ S.me.whatsNew=false; api('/api/whatsnew').catch(()=>{}); } }
+function closeNews(){ if (sheetShown('newsDlg')) closeSheet('newsDlg'); if (S.me?.whatsNew){ S.me.whatsNew=false; api('/api/whatsnew').catch(()=>{}); } }
 $('nClose').onclick=closeNews;
 $('newsBtn').onclick=()=>{ closeSheet('settings'); showNews(false); };
 

@@ -38,7 +38,7 @@ import (
 var uiFS embed.FS
 
 // appVersion can be set at build time with -ldflags "-X main.appVersion=3.0.1".
-var appVersion = "4.1.10"
+var appVersion = "4.1.11"
 
 // defaultGiphyKey can be baked in at build time, for a build that can't use the
 // landing page's GIF search (see gifs.go):
@@ -76,6 +76,7 @@ type Config struct {
 	GiphyKey    string   `json:"giphyKey,omitempty"`
 	LastVersion string   `json:"lastVersion,omitempty"` // the version that last ran here
 	WhatsNew    bool     `json:"whatsNew,omitempty"`    // an update arrived and its note hasn't been read yet
+	NewsFrom    string   `json:"newsFrom,omitempty"`    // the version that note starts after: only what came later is new here
 	UpdateTold  string   `json:"updateTold,omitempty"`  // the newer version this person was last notified about
 }
 
@@ -426,6 +427,11 @@ func (a *App) noteVersion() bool {
 	// Builds before 4.0 never wrote LastVersion, so a named profile with none is one of those.
 	updated := a.cfg.Name != "" && (prev == "" || newerVersion(appVersion, prev))
 	if updated {
+		// The note covers everything since the version this person last read about. If
+		// an earlier note is still unread, it keeps its older starting point.
+		if !a.cfg.WhatsNew {
+			a.cfg.NewsFrom = prev
+		}
 		a.cfg.WhatsNew = true
 	}
 	a.saveConfigLocked()
@@ -436,7 +442,7 @@ func (a *App) noteVersion() bool {
 func (a *App) handleWhatsNew(w http.ResponseWriter, r *http.Request) {
 	a.mu.Lock()
 	if a.cfg.WhatsNew {
-		a.cfg.WhatsNew = false
+		a.cfg.WhatsNew, a.cfg.NewsFrom = false, ""
 		a.saveConfigLocked()
 	}
 	a.mu.Unlock()
@@ -694,7 +700,7 @@ func (a *App) meEvent() map[string]any {
 		"type": "me", "id": a.cfg.ID, "name": a.cfg.Name, "status": a.cfg.Status, "av": a.cfg.AvatarHash,
 		"ips": localIPs(), "os": runtime.GOOS, "startup": startup, "downloads": a.dlDir, "version": appVersion,
 		"tray": hasTray, "installed": isInstalled(), "admin": a.admin != nil,
-		"canPick": nativePickerAvailable, "whatsNew": a.cfg.WhatsNew,
+		"canPick": nativePickerAvailable, "whatsNew": a.cfg.WhatsNew, "newsFrom": a.cfg.NewsFrom,
 	}
 	return ev
 }

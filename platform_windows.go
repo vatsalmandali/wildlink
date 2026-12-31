@@ -18,8 +18,14 @@ func hidden(c *exec.Cmd) *exec.Cmd {
 	return c
 }
 
-// openWindow shows the UI in a chrome-less Edge app window, falling back to the default browser.
-func openWindow() {
+// openWindow shows the chat: the window that is already open, brought to the front, or
+// a new one when there is none.
+func openWindow() { showOneWindow(launchWindow) }
+
+// launchWindow starts the UI in a chrome-less Edge app window, falling back to the
+// default browser. It reports whether an app window is on its way (a tab in the
+// default browser is not one we can find again).
+func launchWindow() bool {
 	candidates := []string{
 		filepath.Join(os.Getenv("ProgramFiles(x86)"), `Microsoft\Edge\Application\msedge.exe`),
 		filepath.Join(os.Getenv("ProgramFiles"), `Microsoft\Edge\Application\msedge.exe`),
@@ -29,11 +35,12 @@ func openWindow() {
 	for _, c := range candidates {
 		if _, err := os.Stat(c); err == nil {
 			if exec.Command(c, "--app="+uiURL, "--window-size=1080,720").Start() == nil {
-				return
+				return true
 			}
 		}
 	}
 	hidden(exec.Command("rundll32", "url.dll,FileProtocolHandler", uiURL)).Start()
+	return false
 }
 
 // openURL shows a web page in the person's own browser.

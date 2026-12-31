@@ -357,8 +357,26 @@ func TestNoteVersion(t *testing.T) {
 			t.Errorf("name=%q prev=%q: announced the same update twice", c.name, c.prev)
 		}
 	}
+	// The note starts after the version the person came from, so they are told only what
+	// is new to them. A note that was never read keeps its older starting point.
+	for _, c := range []struct {
+		prev, pendingFrom string
+		pending           bool
+		want              string
+	}{
+		{"4.1.9", "", false, "4.1.9"},     // read everything up to 4.1.9
+		{"4.1.9", "4.1.5", true, "4.1.5"}, // never read the note from the 4.1.5 -> 4.1.9 update
+		{"", "", false, ""},               // from before 4.0: everything is new
+	} {
+		a := newTestApp(t, "Asha")
+		a.cfg.LastVersion, a.cfg.WhatsNew, a.cfg.NewsFrom = c.prev, c.pending, c.pendingFrom
+		if a.noteVersion(); !a.cfg.WhatsNew || a.cfg.NewsFrom != c.want {
+			t.Errorf("prev=%q unread note from %q: whatsNew=%v newsFrom=%q, want %q", c.prev, c.pendingFrom, a.cfg.WhatsNew, a.cfg.NewsFrom, c.want)
+		}
+	}
 	// Reading the note clears it, and it stays cleared across a restart.
 	a := newTestApp(t, "Asha")
+	a.cfg.LastVersion = "4.1.9"
 	a.noteVersion()
 	srv := serve(t, a, nil)
 	if resp := post(t, srv.URL+"/api/whatsnew", nil); resp.StatusCode != 204 {
@@ -366,7 +384,7 @@ func TestNoteVersion(t *testing.T) {
 	}
 	b := &App{dataDir: a.dataDir}
 	b.loadConfig()
-	if b.cfg.WhatsNew || b.cfg.LastVersion != appVersion {
+	if b.cfg.WhatsNew || b.cfg.NewsFrom != "" || b.cfg.LastVersion != appVersion {
 		t.Fatalf("after reading: whatsNew=%v lastVersion=%q", b.cfg.WhatsNew, b.cfg.LastVersion)
 	}
 }

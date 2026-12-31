@@ -5,6 +5,7 @@ Wild Link is an office messenger and file-transfer app for Windows and Mac compu
 ## What it does
 
 - **Chat** with everyone at once or one person privately, with stickers, GIFs and message deletion (for me / for everyone).
+- **One window**: opening Wild Link again (Start menu, shortcut, tray icon) brings the window that is already open to the front, restored if it was minimised, instead of starting another. After an update the notice lists only what is new since the version you had.
 - **Dropping files**: drag files from a folder into an open chat, or onto a person (or Everyone) in the list of chats, to send them there; dropping on the list also opens that chat. The progress bar of a transfer shows only in the chat it belongs to, and that chat's row in the list shows "Receiving 33% · name" while it runs.
 - **Seen and unread**: under your newest message to one person it says Delivered, then Seen with the time once they have had the chat open in front of them. Everyone has no receipts, and a message to someone on a version before 4.1.9 stays at Delivered. Unread counts are kept by the app, not the window, so they survive closing it or restarting. On Windows the taskbar icon carries the number of unread messages as a red badge; on a Mac the Dock icon does.
 - **No chat open**: the window opens on the list of chats with none selected, and Esc leaves the chat you are in (it closes an open menu, picker or files panel first). A half-typed message is kept for when you come back. After an update reloads the window, it returns to the chat that was open.
