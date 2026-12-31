@@ -1,23 +1,23 @@
 {
   "app": "WildLink",
-  "version": "4.1.10",
-  "notes": "A transfer shows only in its own chat, and files can be dropped on a person",
-  "published": 1798696301,
+  "version": "4.1.11",
+  "notes": "Opening Wild Link again shows the window you already have",
+  "published": 1798709515,
   "files": {
     "mac": {
       "name": "WildLink-mac.zip",
-      "size": 6883919,
-      "sha256": "3f92f842f086715d860a8004b9f86c4a702ad86a025cfa2c517c9b390bb32132"
+      "size": 6884145,
+      "sha256": "4cf39eb3ad259fc1b3a58fb32f05ad5ae3b0844b413fb8f2f6e505d01299517b"
     },
     "setup": {
       "name": "WildLink-Setup.exe",
-      "size": 38074615,
-      "sha256": "4b545f103a3eccc3063cd7789206ad619124b0ea6ccdfddc52680e340539c611"
+      "size": 38077363,
+      "sha256": "a5f368a7e63a50bfbedf9ad0f888339cb176d92e34df585174cc0f1be98ea104"
     },
     "windows": {
       "name": "WildLink.exe",
-      "size": 43672064,
-      "sha256": "909bb7cc6ee69b31ffd6a7e08eec236717b975d18463260d3f4793514707fac0"
+      "size": 43678208,
+      "sha256": "ed607a81c0e1ad137af660c06b543733480062d961fedff80f7b9f874c794749"
     }
   }
 }
