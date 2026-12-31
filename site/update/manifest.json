@@ -1,23 +1,23 @@
 {
   "app": "WildLink",
-  "version": "4.1.9",
-  "notes": "See when a message is seen, and an unread count on the taskbar",
-  "published": 1798549892,
+  "version": "4.1.10",
+  "notes": "A transfer shows only in its own chat, and files can be dropped on a person",
+  "published": 1798696301,
   "files": {
     "mac": {
       "name": "WildLink-mac.zip",
-      "size": 6881064,
-      "sha256": "f8f6826296bd35cf8d613f9c5f9c0127807a657f42ff8362093f50ceb438e929"
+      "size": 6883919,
+      "sha256": "3f92f842f086715d860a8004b9f86c4a702ad86a025cfa2c517c9b390bb32132"
     },
     "setup": {
       "name": "WildLink-Setup.exe",
-      "size": 38078768,
-      "sha256": "b56d916c5c35efc0707cc2ba226b0c656ddf43ba8e4c29219ff3b8039cdaa514"
+      "size": 38074615,
+      "sha256": "4b545f103a3eccc3063cd7789206ad619124b0ea6ccdfddc52680e340539c611"
     },
     "windows": {
       "name": "WildLink.exe",
-      "size": 43666944,
-      "sha256": "8c078ef4b08e6ed5267ed6216d62bcb0daccac354c1b7be33f45b849869d80eb"
+      "size": 43672064,
+      "sha256": "909bb7cc6ee69b31ffd6a7e08eec236717b975d18463260d3f4793514707fac0"
     }
   }
 }
