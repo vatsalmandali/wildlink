@@ -456,6 +456,27 @@ button.item:hover,label.item:hover{background:var(--fill)}
 .sheet.alert .rowbtns{margin-top:0}
 .sheet.alert .btn{flex:1}
 .sheet.news{width:min(400px,100%);padding:34px 28px 24px}
+/* forward: choose who gets a copy */
+.sheet.fwd{width:min(400px,100%);padding:24px 14px 16px;display:flex;flex-direction:column;overflow:hidden}
+.sheet.fwd h2,.sheet.fwd .lead,.sheet.fwd .tf,.sheet.fwd .rowbtns{margin-left:10px;margin-right:10px}
+.sheet.fwd .lead{margin-bottom:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sheet.fwd .tf{width:auto;flex:none}
+#fList{flex:1;min-height:120px;max-height:min(336px,calc(100vh - 330px));overflow-y:auto;margin-top:8px;padding:2px 0}
+.frow{display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:7px 10px;border-radius:14px;transition:background-color .14s ease}
+.frow:hover{background:var(--fill)}
+.frow:active{background:var(--fill2)}
+.frow .fn{flex:1;min-width:0}
+.frow .fn b{display:block;font-weight:620;font-size:14px;letter-spacing:-.008em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.frow .fn span{display:block;color:var(--sub);font-size:12.5px;margin-top:1px}
+.frow.off .av{filter:saturate(.35);opacity:.75}
+.frow.off .fn b{font-weight:520;color:var(--sub)}
+.frow .tick{flex:none;width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--line2);display:grid;place-items:center;color:#fff;transition:background-color .16s ease,box-shadow .16s ease,transform .24s var(--spring)}
+.frow .tick svg{opacity:0;transform:scale(.5);transition:opacity .12s ease,transform .24s var(--spring)}
+.frow[aria-selected="true"] .tick{background:var(--accent);box-shadow:none}
+.frow[aria-selected="true"] .tick svg{opacity:1;transform:none}
+#fList .empty{padding:18px 12px}
+.fwdtag{display:flex;align-items:center;gap:4px;font-size:11.5px;color:var(--faint);font-style:italic;margin:3px 13px 0}
+.fwdtag svg{flex:none}
 .news .hero{display:block;width:76px;height:76px;margin:0 auto 18px;filter:drop-shadow(0 12px 18px rgba(0,0,0,.28))}
 .news h2{text-align:center;font-size:26px;letter-spacing:-.035em;margin-bottom:3px}
 .news .lead{text-align:center;margin-bottom:24px}
@@ -771,6 +792,14 @@ button.item:hover,label.item:hover{background:var(--fill)}
   <button class="btn lg" id="nClose">Continue</button>
 </div></div>
 
+<div class="overlay" id="fwdDlg"><div class="sheet fwd" role="dialog" aria-modal="true" aria-labelledby="fTitle">
+  <h2 id="fTitle">Forward to</h2>
+  <p class="lead" id="fWhat"></p>
+  <input class="tf" id="fSearch" type="search" placeholder="Search" autocomplete="off" spellcheck="false" aria-label="Search chats">
+  <div id="fList" role="listbox" aria-multiselectable="true" aria-label="Chats"></div>
+  <div class="rowbtns"><button class="btn sec" id="fCancel">Cancel</button><button class="btn" id="fGo" disabled>Forward</button></div>
+</div></div>
+
 <div class="overlay" id="askDlg"><div class="sheet alert" role="alertdialog" aria-modal="true" aria-labelledby="aTitle" aria-describedby="aBody">
   <h2 id="aTitle"></h2>
   <p class="lead" id="aBody"></p>
@@ -809,6 +838,8 @@ function jumbo(t){ t=(t||'').trim(); if (!graphemes || !EMOJI_ONLY || !t || t.le
 /* What each version brought, newest first. After an update only what is newer than the version the
    person came from is shown, so nobody is told again about things they already have. */
 const NEWS = { lead:'Wild Link updated itself. Here’s what changed.', items:[
+  {v:'4.1.12', icon:'forward', t:'Forward a message', d:'Press ••• on any message, photo, video, GIF or file and choose Forward, then pick one or more chats. People who are offline get it when they are back.'},
+  {v:'4.1.12', icon:'bubble', t:'Newest chats first', d:'Whoever messaged most recently is now at the top of the list, with the rest in order after them. Everyone stays first, and people who are offline stay in their own group.'},
   {v:'4.1.11', icon:'check', t:'One window, always', d:'Opening Wild Link again now brings up the window you already have, instead of starting another one. A minimised window comes back to the front.'},
   {v:'4.1.10', icon:'up', t:'Drop files on a person', d:'Drag files from a folder onto anyone in the list of chats and they are sent to that person. Dropping them into an open chat works as before.'},
   {v:'4.1.10', icon:'down', t:'Transfers stay in their own chat', d:'The progress bar of a file now shows only in the chat it belongs to. In the list, that person’s row shows the progress, so you can still see it from anywhere.'},
@@ -835,6 +866,7 @@ const P = {
   file:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
   folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   x:'<path d="M18 6 6 18M6 6l12 12"/>', dots:'<circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/>',
+  forward:'<path d="m14 5 6 6-6 6"/><path d="M20 11H9.5A5.5 5.5 0 0 0 4 16.5V19"/>',
   up:'<path d="M12 19V5"/><path d="m5.5 11.5 6.5-6.5 6.5 6.5"/>', down:'<path d="M12 5v14"/><path d="m18.5 12.5-6.5 6.5-6.5-6.5"/>',
   chevL:'<path d="m15 18-6-6 6-6"/>', chevR:'<path d="m9 6 6 6-6 6"/>', chevD:'<path d="m6 9 6 6 6-6"/>', check:'<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   alert:'<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5"/><circle cx="12" cy="16.3" r=".9" fill="currentColor" stroke="none"/>',
@@ -971,8 +1003,11 @@ function renderMe(){
   $('meAv').replaceChildren(meAv(36));
 }
 function renderList(){
-  const list=$('list'), keep=list.scrollTop; list.innerHTML='';
+  const list=$('list'), keep=list.scrollTop;
+  const was={}; list.querySelectorAll('.row').forEach(r=>was[r.dataset.id]=r.getBoundingClientRect().top);   // where each row is on screen right now (mid-slide too), to glide it to its new place
+  list.innerHTML='';
   const f=S.filter.toLowerCase();
+  const lastAt={}; for (const m of S.msgs) { const c=convOf(m); lastAt[c]=Math.max(lastAt[c]||0, m.ts||0); }   // when each chat last had a message
   const mk=(id,name,avatar,sub,offline,live)=>{
     const b=document.createElement('button'); const last=lastOf(id), un=S.unread[id]||0;
     const moving=transferLine(id);
@@ -990,7 +1025,7 @@ function renderList(){
   const n=Object.values(S.peers).filter(p=>p.online).length;
   const showAll=!f || 'everyone'.includes(f);
   if (showAll) list.append(mk('all','Everyone',allAv(44), n? `${n} online` : 'Nobody online yet'));
-  const peers=Object.values(S.peers).filter(p=>!f||(p.name||'').toLowerCase().includes(f)).sort((a,b)=>(b.online-a.online)||(a.name||'').localeCompare(b.name||''));
+  const peers=Object.values(S.peers).filter(p=>!f||(p.name||'').toLowerCase().includes(f)).sort((a,b)=>(b.online-a.online)||((lastAt[b.id]||0)-(lastAt[a.id]||0))||(a.name||'').localeCompare(b.name||''));
   const on=peers.filter(p=>p.online), off=peers.filter(p=>!p.online);
   const sec=t=>{ const d=document.createElement('div'); d.className='sect'; d.textContent=t; list.append(d); };
   const note=t=>{ const e=document.createElement('div'); e.className='empty'; e.textContent=t; list.append(e); };
@@ -1002,6 +1037,12 @@ function renderList(){
     if (off.length){ sec('Offline'); off.forEach(p=>list.append(mk(p.id,p.name,av(p.id,p.name,p.av,44),p.status||'Offline',true))); }
   }
   list.scrollTop=keep;
+  // A chat that moved (a new message took it to the top) slides there instead of jumping.
+  if (renderList.f===f && !matchMedia('(prefers-reduced-motion:reduce)').matches) list.querySelectorAll('.row').forEach(r=>{
+    const top=r.getBoundingClientRect().top, d=(was[r.dataset.id]??top)-top;
+    if (Math.abs(d)>.5) r.animate([{transform:`translateY(${d}px)`},{transform:'none'}],{duration:280,easing:'cubic-bezier(.2,.8,.2,1)'});
+  });
+  renderList.f=f;
   const total=Object.values(S.unread).reduce((a,b)=>a+b,0);
   document.title=total?`(${total}) Wild Link`:'Wild Link';
 }
@@ -1076,6 +1117,7 @@ function appendMsg(m, animate){
     line.append(rb, more);
     line.oncontextmenu=e=>{ if (e.target.closest('a')||getSelection()?.toString()) return; e.preventDefault(); messageMenu(m, mine, more, e); };
   }
+  if (m.fwd && !m.deleted){ const f=document.createElement('div'); f.className='fwdtag'; f.innerHTML=icon('forward',11,2.3)+'<span>Forwarded</span>'; ctx.body.append(f); }
   ctx.body.append(line); ctx.from=m.from; ctx.ts=m.ts;
   if (!m.deleted && m.reacts?.length) paintReacts(m, false, line);
   if (mine && !m.deleted && (m.pending || m.failed)) ctx.body.append(statusEl(m));
@@ -1226,11 +1268,67 @@ function messageMenu(m, mine, anchor, at){
     if (kindOf(m.file)==='image' || m.sticker==='custom')
       items.push({label:gif?'Save to My GIFs':'Save as sticker', icon:'sticker', fn:()=>saveTo(gif?'gifs':'stickers', m.savedAs, gif?'Added to My GIFs':'Added to My stickers')});
   }
+  if (canForward(m)) items.push({label:'Forward', icon:'forward', fn:()=>openForward(m)});
   if (items.length>2) items.push('-');
   items.push({label:'Delete for me', icon:'trash', danger:true, fn:()=>del(m.id,'me')});
   if (mine) items.push({label:m.pending?'Don’t send':'Delete for everyone', icon:'trash', danger:true, fn:()=>del(m.id,'all')});
   showMenu(items, anchor, at);
 }
+/* Forward: send a copy of one message to other chats */
+// text, a built-in sticker, or a file that is on this computer; not something still waiting to go or that failed
+const canForward=m=>!m.deleted && !m.failed && (m.file ? !!m.savedAs : !!(m.sticker || (m.text||'').trim()));
+const fwd={m:null, to:new Set()};
+function openForward(m){
+  fwd.m=m; fwd.to=new Set(); $('fSearch').value='';
+  $('fWhat').textContent=preview({...m, from:'', to:''})||'Message';
+  renderForward(); openSheet('fwdDlg', $('fSearch'));
+}
+function renderForward(){
+  const list=$('fList'), f=$('fSearch').value.trim().toLowerCase(), keep=list.scrollTop;
+  const lastAt={}; for (const m of S.msgs){ const c=convOf(m); lastAt[c]=Math.max(lastAt[c]||0, m.ts||0); }
+  const mk=(id,name,avatar,sub,off)=>{
+    const b=document.createElement('button'); b.className='frow'+(off?' off':''); b.dataset.id=id; b.setAttribute('role','option'); b.setAttribute('aria-selected', fwd.to.has(id));
+    const fn=document.createElement('span'); fn.className='fn'; const n=document.createElement('b'); n.textContent=name; const st=document.createElement('span'); st.textContent=sub; fn.append(n,st);
+    const t=document.createElement('span'); t.className='tick'; t.innerHTML=icon('check',14,2.8);
+    b.append(avatar,fn,t);
+    b.onclick=()=>{ fwd.to.has(id)?fwd.to.delete(id):fwd.to.add(id); b.setAttribute('aria-selected', fwd.to.has(id)); syncForward(); };
+    return b; };
+  const rows=[];
+  if (!f || 'everyone'.includes(f)){ const n=Object.values(S.peers).filter(p=>p.online).length; rows.push(mk('all','Everyone',allAv(38), n?`${n} online`:'Nobody online yet')); }
+  // same order as the list of chats: online first, newest conversation first
+  Object.values(S.peers).filter(p=>!f||(p.name||'').toLowerCase().includes(f))
+    .sort((a,b)=>(b.online-a.online)||((lastAt[b.id]||0)-(lastAt[a.id]||0))||(a.name||'').localeCompare(b.name||''))
+    .forEach(p=>rows.push(mk(p.id,p.name,av(p.id,p.name,p.av,38),p.online?'Online':'Offline · gets it when they’re back',!p.online)));
+  if (!rows.length){ const e=document.createElement('div'); e.className='empty'; e.textContent=f?`Nobody matches “${$('fSearch').value.trim()}”.`:'Nobody to forward to yet.'; rows.push(e); }
+  list.replaceChildren(...rows); list.scrollTop=keep; syncForward();
+}
+function syncForward(){
+  for (const id of [...fwd.to]) if (id!=='all' && !S.peers[id]) fwd.to.delete(id);   // someone who has since disappeared
+  const n=fwd.to.size, go=$('fGo'); go.disabled=!n||fwd.busy; go.textContent=n>1?`Forward to ${n}`:'Forward';
+}
+async function sendForward(){
+  const to=[...fwd.to], m=fwd.m; if (!m || !to.length || fwd.busy) return;
+  fwd.busy=true; syncForward();
+  try {
+    await api('/api/forward',{id:m.id, to});
+    closeSheet('fwdDlg');
+    toast(to.length===1 ? `Forwarded to ${convName(to[0])}` : `Forwarded to ${to.length} chats`);
+    if (to.length===1 && to[0]!==S.cur) openConv(to[0]);   // one chat: go there, as if you had sent it yourself
+  } catch(e){ toast(e.message); }
+  finally { fwd.busy=false; syncForward(); }
+}
+$('fSearch').addEventListener('input', renderForward);
+$('fSearch').addEventListener('keydown', e=>{
+  if (e.key==='Enter'){ e.preventDefault(); const rows=[...$('fList').querySelectorAll('.frow')];
+    if (fwd.to.size && !$('fSearch').value.trim()) sendForward(); else if (rows.length===1){ rows[0].click(); $('fSearch').value=''; renderForward(); } }
+  else if (e.key==='ArrowDown'){ e.preventDefault(); $('fList').querySelector('.frow')?.focus(); } });
+$('fList').addEventListener('keydown', e=>{
+  if (e.key!=='ArrowDown' && e.key!=='ArrowUp') return; e.preventDefault();
+  const rows=[...$('fList').querySelectorAll('.frow')], i=rows.indexOf(document.activeElement);
+  if (e.key==='ArrowUp' && i<=0) $('fSearch').focus(); else rows[Math.max(0, Math.min(rows.length-1, i+(e.key==='ArrowDown'?1:-1)))]?.focus(); });
+$('fCancel').onclick=()=>closeSheet('fwdDlg');
+$('fGo').onclick=sendForward;
+
 /* Clear chat: empties one conversation on this computer only */
 const convName=id=>id==='all'?'Everyone':(peerOf(id)?.name||'this person');
 function chatMenu(id, anchor, at){
@@ -1337,7 +1435,7 @@ function connect(){
     } else if (ev.type==='peers'){
       const next={}; ev.peers.forEach(p=>next[p.id]=p);
       for (const [id,p] of Object.entries(S.peers)) if(!next[id]) next[id]={...p,online:false};
-      S.peers=next; renderList(); renderHeader();
+      S.peers=next; renderList(); renderHeader(); if (sheetShown('fwdDlg')) renderForward();
     } else if (ev.type==='history'){ resetTransfers();
       S.msgs=ev.msgs||[]; S.unread=ev.unread||{}; S.ready=true; renderList(); renderHeader(); renderMsgs();
       if (S.unread[S.cur] && isHere(S.cur)) markRead(S.cur);

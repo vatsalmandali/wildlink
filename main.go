@@ -38,7 +38,7 @@ import (
 var uiFS embed.FS
 
 // appVersion can be set at build time with -ldflags "-X main.appVersion=3.0.1".
-var appVersion = "4.1.11"
+var appVersion = "4.1.12"
 
 // defaultGiphyKey can be baked in at build time, for a build that can't use the
 // landing page's GIF search (see gifs.go):
@@ -111,6 +111,7 @@ type Message struct {
 	Pending  bool       `json:"pending,omitempty"` // ours, waiting for its person to come online (only ever set for the window)
 	Failed   bool       `json:"failed,omitempty"`  // ours, and it could never be delivered
 	Seen     int64      `json:"seen,omitempty"`    // ours, to one person: when they looked at it (seen.go); never taken from another computer
+	Fwd      bool       `json:"fwd,omitempty"`     // passed on from another chat (forward.go)
 	TS       int64      `json:"ts"`
 }
 
@@ -326,6 +327,7 @@ func (a *App) routes() *http.ServeMux {
 	mux.HandleFunc("/api/profile", localOnly(a.handleProfile))
 	mux.HandleFunc("/api/avatar", localOnly(a.handleAvatarSet))
 	mux.HandleFunc("/api/delete", localOnly(a.handleDelete))
+	mux.HandleFunc("/api/forward", localOnly(a.handleForward))
 	mux.HandleFunc("/api/clear", localOnly(a.handleClear))
 	mux.HandleFunc("/api/react", localOnly(a.handleReact))
 	mux.HandleFunc("/emoji.json", localOnly(handleEmojiList))
