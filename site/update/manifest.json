@@ -1,23 +1,23 @@
 {
   "app": "WildLink",
-  "version": "4.1.11",
-  "notes": "Opening Wild Link again shows the window you already have",
-  "published": 1798709515,
+  "version": "4.1.12",
+  "notes": "Forward messages, and the newest chat is first in the list",
+  "published": 1798796213,
   "files": {
     "mac": {
       "name": "WildLink-mac.zip",
-      "size": 6884145,
-      "sha256": "4cf39eb3ad259fc1b3a58fb32f05ad5ae3b0844b413fb8f2f6e505d01299517b"
+      "size": 6897109,
+      "sha256": "e869cc7411ea2822ade18e1d98c80a87c340753bbba947324733e563aa6b004e"
     },
     "setup": {
       "name": "WildLink-Setup.exe",
-      "size": 38077363,
-      "sha256": "a5f368a7e63a50bfbedf9ad0f888339cb176d92e34df585174cc0f1be98ea104"
+      "size": 38081203,
+      "sha256": "c7b2f2a861192f97f66a8fd82aa331e6a3c04feec96e1054d3067eaec81b5958"
     },
     "windows": {
       "name": "WildLink.exe",
-      "size": 43678208,
-      "sha256": "ed607a81c0e1ad137af660c06b543733480062d961fedff80f7b9f874c794749"
+      "size": 43696640,
+      "sha256": "fc64b3a01fea4bcf1723e5407d8b5f2d0c6fa5ce5d82c49a1360e0a7dc31b16d"
     }
   }
 }
